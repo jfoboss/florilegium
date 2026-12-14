@@ -150,16 +150,18 @@ def garden_gen(cfg: "Config") -> dict:
 
 
 def garden_seed_data(cfg: "Config", seed: int) -> str:
-    """«seed ink accent season [novisitors]» — данные живого сада для скрипта страницы."""
+    """«seed ink accent season [novisitors] [forest]» — данные живого сада для скрипта страницы."""
     gen = garden_gen(cfg)
     out = [str(int(seed)), str(gen["ink"]).lstrip("#"), str(gen["accent"]).lstrip("#"), str(gen["season"])]
     if gen.get("novisitors"):
         out.append("novisitors")
+    if gen["theme"] == "forest":
+        out.append("forest")
     return " ".join(out)
 
 
 def garden_live_data(cfg: "Config", part: dict) -> str | None:
-    """Строка data-florilegium для живого сада части: «seed ink accent season [novisitors]».
+    """Строка data-florilegium для живого сада части: «seed ink accent season [novisitors] [forest]».
     None — у части нет seed или живой режим выключен."""
     g = part_garden(cfg, part)
     if not cfg.get("gardens_live") or not g or "seed" not in g:
@@ -439,9 +441,9 @@ def load_config(path: str | Path, mode: str | None = None, gardens: bool | None 
                 raise SystemExit(f"book.json: нет картинок садов для глав ({len(missing)}), например {missing[0]}. "
                                  "Сгенерируйте их: make_gardens.py --config …")
         if cfg["gardens_live"]:
-            if garden_gen(cfg)["theme"] not in ("flora", ""):
-                raise SystemExit("book.json: живой сад умеет только тему flora (garden_generator.theme); "
-                                 "лес и другие темы — в обычном режиме с садом, картинками")
+            if garden_gen(cfg)["theme"] not in ("flora", "", "forest"):
+                raise SystemExit("book.json: живой сад умеет темы flora и forest (garden_generator.theme); "
+                                 "остальные — в обычном режиме с садом, картинками")
             if not GARDEN_LIVE_JS.exists():
                 raise SystemExit(f"живой сад: нет движка {GARDEN_LIVE_JS.name} рядом со скриптами скилла")
             if not any("seed" in p["garden"] for p in with_g) and not cfg["chapter_gardens"]:

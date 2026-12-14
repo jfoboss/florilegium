@@ -9,6 +9,8 @@ const kinds = {
   tailgarden: (seed) => O.tailgarden(Object.assign({ seed, width: 110, height: 60 }, C)),
   vignette: (seed) => O.vignette(Object.assign({ seed }, C)),
   tile: (seed) => O.tile(Object.assign({ seed }, C)),
+  forestband: (seed) => O.forestband(Object.assign({ seed, width: 128, height: 80 }, C)),
+  foresttail: (seed) => O.foresttail(Object.assign({ seed, width: 110, height: 26, season: "autumn" }, C)),
 };
 let n = 0, bad = 0;
 const fail = (what) => { bad++; console.log("FAIL", what); };

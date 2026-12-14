@@ -124,6 +124,19 @@
         "epub",
         "fb2"
       ]
+    },
+    "живой лес": {
+      "gardens": true,
+      "gardens_live": true,
+      "chapter_gardens": true,
+      "gardens_dir": "gardens/лес",
+      "gardens_suffix": "_живой_лес",
+      "garden_generator": {
+        "theme": "forest"
+      },
+      "formats": [
+        "epub"
+      ]
     }
   }
 }

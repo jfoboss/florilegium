@@ -1,10 +1,11 @@
 // page.js — a port of the needed parts of florilegium-svg.lua and florilegium.lua (florilegium, Kevin Raymond, MIT):
 // Copyright (c) 2026 Kevin Raymond; JavaScript port (c) 2026 jfoboss. MIT License: see LICENSE.
 // TeX-style lengths, colors as xcolor gives them, page layout, garden, SVG.
-// Only the flora theme, default summer, no header (head=false), no author page.
+// The flora theme and the forest (forest.js), default summer, no header (head=false), no author page.
 "use strict";
 const ink = require("./ink.js");
 const grow = require("./grow.js");
+const forest = require("./forest.js");
 const fixed = ink.fixed;
 
 const floor = Math.floor;
@@ -128,6 +129,8 @@ function page(o) {
   if (o.textend !== undefined && o.textend !== null) { spill = 1; spilly = g.ytop - sp(o.textend) * 2.54 / (72.27 * 65536); }
   g.marks = [];
   g.seed = seed; g.spill = spill; g.spilly = spilly; g.visitors = visitors; g.age = age; g.theme = undefined;
+  const theme = o.theme === undefined || o.theme === null || o.theme === "" || o.theme === "flora" ? "flora" : String(o.theme);
+  if (theme !== "flora" && theme !== "forest") throw new Error("florilegium: unknown theme '" + theme + "' (flora or forest)");
   if (density < 1) g.density = Math.max(0.03, density);
   // bleed (a length, florilegium-svg.lua's --bleed): the garden runs that far past the
   // paper's edges, uncut, and the SVG grows by as much on every side
@@ -136,7 +139,7 @@ function page(o) {
   const old = ink.set_pale(0.85 * (1 - Math.max(0, Math.min(1, intensity))));
   let stats;
   try {
-    stats = grow.page(g).stats;
+    stats = (theme === "forest" ? forest.page(g) : grow.page(g)).stats;
   } catch (e) {
     ink.take_recording(); ink.discard(); ink.set_lift(0); ink.set_pale(0);
     throw e;

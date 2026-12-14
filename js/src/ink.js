@@ -200,77 +200,153 @@ M.layer = (n) => { const old = cur; cur = n; return old; };
 M.tag = (t) => { const old = tag; tag = t; return old; };
 M.record = (on) => { recording = on; tag = null; };
 
-// SVG output, as florilegium-ink.lua's SVG backend writes it (florilegium-svg.lua): coordinates
-// in page bp, y up (the SVG's root group flips them); each fill or stroke is a <path>, a clip a
-// <clipPath> and a group that unclip() closes. A clip's id is "\x01" here; page.js numbers them.
-const sv = (d) => d.replace(/(\d)\.0(?!\d)/g, "$1");     // "12.0" -> "12"
-const hex3 = (c) => {
-  let r = "#";
-  for (let j = 0; j < 3; j++) {
-    const v = Math.max(0, Math.min(255, floor(Number(fixed(c[j], 3)) * 255 + 0.5)));
-    r += (v < 16 ? "0" : "") + v.toString(16);
-  }
-  return r;
-};
-// the opacity as the PDF graphics state rounds it: undefined for opaque
-const opac = (op) => { op = floor((op === undefined || op === null ? 1 : op) * 100 + 0.5); return op >= 100 ? undefined : op / 100; };
-const fmtg = (x) => String(Number(x.toPrecision(6)));     // %g for fractions 0..1
-
-function P(x, y) {
-  return fixed(T[0] * x + T[2] * y + T[4], 1) + " " + fixed(T[1] * x + T[3] * y + T[5], 1);
-}
+// ---------------------------------------------------------------- SVG output
+// As florilegium-ink.lua's SVG backend writes it (florilegium-svg.lua): coordinates in page bp,
+// y up, but in tenths of a bp, as integers (the SVG's root group scales by 0.1 and flips), and a
+// path in relative commands (m l c s z, a repeated command left implicit): each point is rounded
+// on its own and the next is written as the difference of the rounded integers, so no error adds
+// up. Each fill or stroke is a <path> whose paint is a class (svg_style() writes the classes), a
+// clip a <clipPath> and a group that unclip() closes (or else the end of the literal); clip ids
+// count literals and clips from svg_begin(prefix).
 let path = [];
-M.moveto = (x, y) => { path.push("M" + P(x, y)); };
-M.lineto = (x, y) => { path.push("L" + P(x, y)); };
-M.curveto = (x1, y1, x2, y2, x3, y3) => { path.push("C" + P(x1, y1) + " " + P(x2, y2) + " " + P(x3, y3)); };
-M.close = () => { path.push("Z"); };
-M.poly = function (pts, closed) {
-  path.push("M" + P(pts[0][0], pts[0][1]));
-  for (let i = 1; i < pts.length; i++) path.push("L" + P(pts[i][0], pts[i][1]));
-  if (closed) path.push("Z");
+let px = 0, py = 0, sx = 0, sy = 0, cmd = null;   // the current point and subpath start (tenths), last command
+function reset() { path = []; px = 0; py = 0; sx = 0; sy = 0; cmd = null; }
+// two numbers; a minus sign separates them by itself, and none is needed right after a letter
+function d2(dx, dy, first) {
+  if (first || dx < 0) return dy < 0 ? dx + "" + dy : dx + " " + dy;
+  return dy < 0 ? " " + dx + dy : " " + dx + " " + dy;
+}
+const hexCache = new WeakMap();
+function hex3(c) {
+  let s = hexCache.get(c);
+  if (s) return s;
+  const h = (v) => Math.max(0, Math.min(255, floor(Number(fixed(v, 3)) * 255 + 0.5)));
+  const r = h(c[0]), g = h(c[1]), b = h(c[2]);
+  if (r % 17 === 0 && g % 17 === 0 && b % 17 === 0) s = "#" + (r / 17).toString(16) + (g / 17).toString(16) + (b / 17).toString(16);
+  else s = "#" + [r, g, b].map((v) => (v < 16 ? "0" : "") + v.toString(16)).join("");
+  hexCache.set(c, s);
+  return s;
+}
+// the opacity in percent as the PDF graphics state rounds it: undefined for opaque
+const opac = (op) => { op = floor((op === undefined || op === null ? 1 : op) * 100 + 0.5); return op >= 100 ? undefined : op; };
+// "%.2f" without trailing zeros or a leading zero: 0.5 -> ".5", 3 -> "3"
+const short = (v) => v.toFixed(2).replace(/0+$/, "").replace(/\.$/, "").replace(/^0\./, ".");
+// paint as classes: one per distinct fill or stroke (color, opacity, width, dash, multiply), named
+// a..z, aa.. in order of first use
+let classes = new Map(), classNames = [], classRules = [];
+function classOf(key, rule) {
+  let n = classRules.length, name = "";
+  do { name = String.fromCharCode(97 + n % 26) + name; n = floor(n / 26) - 1; } while (n >= 0);
+  classes.set(key, name);
+  classNames.push(name); classRules.push(rule);
+  return name;
+}
+// clips: ids are `prefix`, the number of the literal and "c" and the number of the clip in it
+let svgId = "", svgLit = 0, svgNclip = 0, svgOpen = 0;
+// start a document: forget the classes, count literals and clips from 1 again
+M.svg_begin = (prefix) => {
+  classes = new Map(); classNames = []; classRules = [];
+  svgId = prefix || ""; svgLit = 0; svgNclip = 0; svgOpen = 0;
 };
+// the classes used since svg_begin as CSS, each selector under `scope` (the root group's id)
+M.svg_style = (scope) => classNames.map((n, i) => scope + " ." + n + "{" + classRules[i] + "}").join("");
+
+// a point -> integer tenths of a bp on the page
+const RX = (x, y) => floor((T[0] * x + T[2] * y + T[4]) * 10 + 0.5);
+const RY = (x, y) => floor((T[1] * x + T[3] * y + T[5]) * 10 + 0.5);
+M.moveto = (x, y) => {
+  const X = RX(x, y), Y = RY(x, y);
+  path.push("m" + d2(X - px, Y - py, true));
+  px = X; py = Y; sx = X; sy = Y; cmd = "l";                  // numbers after a moveto are lineto
+};
+M.lineto = (x, y) => {
+  const X = RX(x, y), Y = RY(x, y);
+  if (cmd === "l") path.push(d2(X - px, Y - py));
+  else { path.push("l" + d2(X - px, Y - py, true)); cmd = "l"; }
+  px = X; py = Y;
+};
+M.curveto = (x1, y1, x2, y2, x3, y3) => {
+  const X1 = RX(x1, y1), Y1 = RY(x1, y1), X2 = RX(x2, y2), Y2 = RY(x2, y2), X3 = RX(x3, y3), Y3 = RY(x3, y3);
+  let s;
+  if (cmd === "c") s = d2(X1 - px, Y1 - py); else { s = "c" + d2(X1 - px, Y1 - py, true); cmd = "c"; }
+  path.push(s + d2(X2 - px, Y2 - py) + d2(X3 - px, Y3 - py));
+  px = X3; py = Y3;
+};
+M.close = () => { path.push("z"); px = sx; py = sy; cmd = null; };
+M.poly = function (pts, closed) {
+  M.moveto(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) M.lineto(pts[i][0], pts[i][1]);
+  if (closed) M.close();
+};
+// where the first control point is the reflection of the last one through the joint, "s" leaves
+// it out, if the reflected rounded points land within 0.1 bp of it
 M.smooth = function (pts, closed, tension) {
   const n = pts.length;
   if (n < 3) return M.poly(pts, closed);
   const k = (tension === undefined || tension === null ? 1 : tension) / 6;
   const at = (i) => closed ? pts[(((i - 1) % n) + n) % n] : pts[Math.max(1, Math.min(n, i)) - 1];   // i is a Lua index
-  path.push("M" + P(pts[0][0], pts[0][1]));
+  M.moveto(pts[0][0], pts[0][1]);
   const last = closed ? n : n - 1;
+  const a = T[0] * 10, b = T[1] * 10, c = T[2] * 10, d = T[3] * 10, e = T[4] * 10 + 0.5, f = T[5] * 10 + 0.5;
+  let qx = null, qy = null;                                   // the last second control point (tenths)
   for (let i = 1; i <= last; i++) {
     const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
-    path.push("C" + P(p1[0] + (p2[0] - p0[0]) * k, p1[1] + (p2[1] - p0[1]) * k) + " " +
-      P(p2[0] - (p3[0] - p1[0]) * k, p2[1] - (p3[1] - p1[1]) * k) + " " + P(p2[0], p2[1]));
+    const x1 = p1[0] + (p2[0] - p0[0]) * k, y1 = p1[1] + (p2[1] - p0[1]) * k;
+    const x2 = p2[0] - (p3[0] - p1[0]) * k, y2 = p2[1] - (p3[1] - p1[1]) * k;
+    const X2 = floor(a * x2 + c * y2 + e), Y2 = floor(b * x2 + d * y2 + f);
+    const X3 = floor(a * p2[0] + c * p2[1] + e), Y3 = floor(b * p2[0] + d * p2[1] + f);
+    let s;
+    if (qx !== null && abs(2 * px - qx - (a * x1 + c * y1 + e - 0.5)) <= 1 && abs(2 * py - qy - (b * x1 + d * y1 + f - 0.5)) <= 1) {
+      if (cmd === "s") s = d2(X2 - px, Y2 - py); else { s = "s" + d2(X2 - px, Y2 - py, true); cmd = "s"; }
+    } else {
+      const X1 = floor(a * x1 + c * y1 + e), Y1 = floor(b * x1 + d * y1 + f);
+      if (cmd === "c") s = d2(X1 - px, Y1 - py); else { s = "c" + d2(X1 - px, Y1 - py, true); cmd = "c"; }
+      s += d2(X2 - px, Y2 - py);
+    }
+    path.push(s + d2(X3 - px, Y3 - py));
+    px = X3; py = Y3; qx = X2; qy = Y2;
   }
-  if (closed) path.push("Z");
+  if (closed) M.close();
 };
 M.circle = function (x, y, r) {
   const k = 0.5523 * r;
-  path.push("M" + P(x + r, y) + "C" + P(x + r, y + k) + " " + P(x + k, y + r) + " " + P(x, y + r) +
-    "C" + P(x - k, y + r) + " " + P(x - r, y + k) + " " + P(x - r, y) +
-    "C" + P(x - r, y - k) + " " + P(x - k, y - r) + " " + P(x, y - r) +
-    "C" + P(x + k, y - r) + " " + P(x + r, y - k) + " " + P(x + r, y) + "Z");
+  M.moveto(x + r, y);
+  M.curveto(x + r, y + k, x + k, y + r, x, y + r);
+  M.curveto(x - k, y + r, x - r, y + k, x - r, y);
+  M.curveto(x - r, y - k, x - k, y - r, x, y - r);
+  M.curveto(x + k, y - r, x + r, y - k, x + r, y);
+  M.close();
 };
-function take() { const s = sv(path.join("")); path = []; return s; }
+function take() { const s = path.join(""); reset(); return s; }
 
 M.fill = function (c, op, mult) {
-  const o = opac(op);
-  put('<path d="' + take() + '" fill="' + hex3(c) + '"' + (o !== undefined ? ' fill-opacity="' + fmtg(o) + '"' : "") +
-    (mult ? ' style="mix-blend-mode:multiply"' : "") + "/>");
+  const o = opac(op), col = hex3(c);
+  const key = col + "/" + (o === undefined ? "" : o) + (mult ? "m" : "");
+  const cl = classes.get(key) || classOf(key, "fill:" + col + (o !== undefined ? ";fill-opacity:" + short(o / 100) : "") +
+    (mult ? ";mix-blend-mode:multiply" : ""));
+  put('<path class="' + cl + '" d="' + take() + '"/>');
 };
 M.stroke = function (c, w, op, mult, dash) {
   const o = opac(op);
   let da;
-  if (dash) {                                  // "[2 2] 0" -> "2 2"
-    const a = /\[(.*?)\]/.exec(dash)[1].split(/\s+/).filter((v) => v !== "").map((v) => v.replace(/\.0$/, ""));
+  if (dash) {                                  // "[2 2] 0" -> "20 20" (tenths)
+    const a = /\[(.*?)\]/.exec(dash)[1].split(/\s+/).filter((v) => v !== "").map((v) => short(Number(v) * 10));
     if (a.length > 0) da = a.join(" ");
   }
-  put('<path d="' + take() + '" fill="none" stroke="' + hex3(c) + '" stroke-width="' + fixed(w, 2).replace(/\.0$/, "") + '"' +
-    (da ? ' stroke-dasharray="' + da + '"' : "") + (o !== undefined ? ' stroke-opacity="' + fmtg(o) + '"' : "") +
-    (mult ? ' style="mix-blend-mode:multiply"' : "") + "/>");
+  const col = hex3(c), ws = short(floor(w * 100 + 0.5) / 10);
+  const key = col + "/" + ws + "/" + (da || "") + "/" + (o === undefined ? "" : o) + (mult ? "m" : "");
+  const cl = classes.get(key) || classOf(key, "fill:none;stroke:" + col + ";stroke-width:" + ws +
+    (da ? ";stroke-dasharray:" + da : "") + (o !== undefined ? ";stroke-opacity:" + short(o / 100) : "") +
+    (mult ? ";mix-blend-mode:multiply" : ""));
+  put('<path class="' + cl + '" d="' + take() + '"/>');
 };
-M.clip = () => { put('<clipPath id="\x01"><path d="' + take() + '"/></clipPath><g clip-path="url(#\x01)">'); };
-M.unclip = () => { put("</g>"); };
-M.discard = () => { path = []; };
+M.clip = () => {
+  svgNclip++; svgOpen++;
+  const id = svgId + (svgLit + 1) + "c" + svgNclip;
+  put('<clipPath id="' + id + '"><path d="' + take() + '"/></clipPath><g clip-path="url(#' + id + ')">');
+};
+M.unclip = () => { svgOpen--; put("</g>"); };
+M.discard = () => { reset(); };
 M.flood = function (c, x0, y0, x1, y1) {
   M.poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], true);
   M.fill(c);
@@ -281,7 +357,8 @@ let sink = null;
 M.set_sink = (fn) => { sink = fn; };
 function literal(parts) {
   if (parts.length === 0) return 0;
-  const s = parts.join("\n");
+  const s = parts.join("\n") + "\n</g>".repeat(svgOpen);      // a literal closes the clip groups left open in it
+  svgLit++; svgNclip = 0; svgOpen = 0;
   if (sink) sink(s);
   return s.length;
 }
@@ -360,10 +437,11 @@ M.taper = function (x0, y0, x1, y1, x2, y2, x3, y3, w0, w1) {
   const [n2x, n2y] = nrm(x3 - x1, y3 - y1);
   const [n3x, n3y] = nrm(x3 - x2, y3 - y2);
   const h0 = w0 / 2, h1 = (2 * w0 + w1) / 6, h2 = (w0 + 2 * w1) / 6, h3 = w1 / 2;
-  path.push("M" + P(x0 + n0x * h0, y0 + n0y * h0) + "C" +
-    P(x1 + n1x * h1, y1 + n1y * h1) + " " + P(x2 + n2x * h2, y2 + n2y * h2) + " " + P(x3 + n3x * h3, y3 + n3y * h3) + "L" +
-    P(x3 - n3x * h3, y3 - n3y * h3) + "C" +
-    P(x2 - n2x * h2, y2 - n2y * h2) + " " + P(x1 - n1x * h1, y1 - n1y * h1) + " " + P(x0 - n0x * h0, y0 - n0y * h0) + "Z");
+  M.moveto(x0 + n0x * h0, y0 + n0y * h0);
+  M.curveto(x1 + n1x * h1, y1 + n1y * h1, x2 + n2x * h2, y2 + n2y * h2, x3 + n3x * h3, y3 + n3y * h3);
+  M.lineto(x3 - n3x * h3, y3 - n3y * h3);
+  M.curveto(x2 - n2x * h2, y2 - n2y * h2, x1 - n1x * h1, y1 - n1y * h1, x0 - n0x * h0, y0 - n0y * h0);
+  M.close();
 };
 
 M.catmull = function (pts, per) {

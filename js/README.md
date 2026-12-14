@@ -14,7 +14,7 @@ adds chapter ornaments made with the same engine (they have no Lua counterpart).
 
 Why a port, when `web/` already runs the Lua in the browser through wasmoon: an ePub
 can't load a WebAssembly runtime from a CDN, and most e-readers run only a small subset of
-JS. The port is one self-contained file (`dist/florilegium-garden.js`, ~125 KB) that an
+JS. The port is one self-contained file (`dist/florilegium-garden.js`, ~130 KB) that an
 ePub ships next to its XHTML.
 
 ## How it is used in a book
@@ -61,16 +61,20 @@ same millimeters per pixel, so the flowers match. Here too the images are the fa
 - `tile({ seed, ink, accent, wash = 0.3, id })` — the initial tile, 20 × 20 mm: a double
   frame, a mottled wash and a vine; the middle stays free for the letter, which is live text.
 
-`ink` and `accent` are hex colors (`2456C4`, `B4662F`); `id` prefixes the SVG ids, so that
-several ornaments can share a page.
+`ink` and `accent` are hex colors (`2456C4`, `B4662F`); `id` prefixes the SVG ids (clips and the
+root group `<id>g`, which scopes the paint classes of the document's `<style>`), so it must
+differ between gardens and ornaments inline in one page; `shmuc.js` and `chapter.js` put the
+element's index into it.
 
 ## Files
 
 - `src/ink.js`, `src/flora.js`, `src/grow.js` — ports of `florilegium-ink.lua`, `florilegium-flora.lua`, `florilegium-grow.lua`.
-  `ink.js` writes SVG elements directly, as the Lua ink's SVG backend does (`set_backend("svg")`);
-  there is no PDF path. `grow.js` keeps the free-space grid by column and tests distances squared.
-- `src/page.js` — TeX lengths, xcolor colors, the page layout, the SVG around ink's elements
-  (`florilegium-svg.lua`, `florilegium.lua`).
+  `ink.js` writes SVG elements directly, in the Lua ink's compact SVG format (`set_backend("svg")`):
+  paths in integer tenths of a bp as relative `m l c s z`, paint as CSS classes `a`..`z`, `aa`..
+  (`svg_begin(id)`, `svg_style(scope)`), clip ids `<id><literal>c<n>`; there is no PDF path. `grow.js` keeps the free-space grid by column and tests distances squared.
+- `src/page.js` — TeX lengths, xcolor colors, the page layout, the SVG around ink's elements:
+  `<style>` and the root group `<g id="<id>g" transform="matrix(.1 0 0 -.1 0 H)">` (`root()`,
+  shared with the ornaments; `florilegium-svg.lua`, `florilegium.lua`).
 - `src/ornaments.js` — the chapter ornaments: `band`, `tailgarden`, `vignette`, `tile`.
 - `src/shmuc.js`, `src/chapter.js` — the part-title and chapter scripts described above.
 - `tools/bundle.js` — everything in one file, `dist/florilegium-garden.js`: the modules,

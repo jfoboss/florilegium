@@ -10,7 +10,7 @@ const refdir = () => root;
 
 // two lines agree when they have the same tokens, numbers within a tolerance: 16 hex digits
 // (a double's bits, as the cases print them) to 1e-9 relative, a decimal to one unit in its
-// last place (a rounding tie may go either way)
+// last place (a rounding tie may go either way); SVG elements, see nearSvg
 const HEX = /^[0-9a-f]{16}$/, DEC = /^-?\d+(\.(\d+))?$/;
 const buf = new DataView(new ArrayBuffer(8));
 const unhex = (s) => { for (let i = 0; i < 8; i++) buf.setUint8(i, parseInt(s.slice(2 * i, 2 * i + 2), 16)); return buf.getFloat64(0); };
@@ -29,11 +29,21 @@ function nearTok(a, b) {
   }
   return false;
 }
+// SVG: the same text once every number is masked, and each number within one unit of its last
+// digit (a point rounded to the other tenth moves the two relative numbers around it by one)
+const NUM = /-?\d*\.?\d+/g;
+function nearSvg(a, b) {
+  const sk = (s) => s.replace(NUM, " # ").replace(/ +/g, " ");
+  if (sk(a) !== sk(b)) return false;
+  const na = a.match(NUM) || [], nb = b.match(NUM) || [];
+  return na.every((x, i) => nearTok(x, nb[i]));
+}
 function near(a, b) {
   if (a === b) return true;
   if (a === undefined || b === undefined) return false;
   const ta = a.split(/\s+/), tb = b.split(/\s+/);
-  return ta.length === tb.length && ta.every((x, i) => nearTok(x, tb[i]));
+  if (ta.length === tb.length && ta.every((x, i) => nearTok(x, tb[i]))) return true;
+  return a.includes("<") && nearSvg(a, b);
 }
 
 module.exports = { LUA, refdir, near };

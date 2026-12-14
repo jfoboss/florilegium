@@ -61,17 +61,6 @@ function html(h) {
   return [xcolor(parseInt(h.slice(0, 2), 16)), xcolor(parseInt(h.slice(2, 4), 16)), xcolor(parseInt(h.slice(4, 6), 16))];
 }
 
-// ---------------------------------------------------------------- streams -> SVG
-// ink writes SVG elements; number each stream's clips (two "\1" per clip) and close the groups
-// it left open, as florilegium-svg.lua does
-function stream(s, out, id) {
-  let n = 0;
-  s = s.replace(/\x01/g, () => { n++; return id + "c" + ((n + 1) >> 1); });
-  const opened = (s.match(/<g clip-path/g) || []).length, closed = (s.match(/<\/g>/g) || []).length;
-  if (s !== "") out.push(s);
-  for (let k = opened; k > closed; k--) out.push("</g>");
-}
-
 // ---------------------------------------------------------------- layout (florilegium.geometry)
 const SP_CM = 2.54 / (72.27 * 65536);
 function geometry(dimen) {
@@ -117,6 +106,8 @@ function page(o) {
 
   const streams = [];
   ink.set_sink((s) => streams.push(s));
+  const id = o.id || ("flo" + floor(Number(o.seed) || 0) + "-");
+  ink.svg_begin(id);
   const [ir, ig, ib] = html(o.ink || "2456C4");
   const [ar, ag, ab] = html(o.accent || "B4662F");
   ink.set_ink(ir, ig, ib); ink.set_accent(ar, ag, ab);
@@ -157,7 +148,6 @@ function page(o) {
 
   const CM = 72 / 2.54;
   const W = g.pw * CM, H = g.ph * CM;
-  const id = o.id || ("flo" + floor(Number(o.seed) || 0) + "-");
   const out = [bleed === undefined
     ? '<svg xmlns="http://www.w3.org/2000/svg" width="' + fixed(g.pw * 10, 2) + 'mm" height="' + fixed(g.ph * 10, 2) +
       'mm" viewBox="0 0 ' + fixed(W, 2) + " " + fixed(H, 2) + '">'
@@ -169,10 +159,18 @@ function page(o) {
     if (!/^[0-9a-fA-F]{6}$/.test(h)) throw new Error("florilegium: not a color (RRGGBB): '" + h + "'");
     out.push('<rect width="' + fixed(W, 2) + '" height="' + fixed(H, 2) + '" fill="#' + h.toLowerCase() + '"/>');
   }
-  out.push('<g transform="matrix(1 0 0 -1 0 ' + fixed(H, 2) + ')" stroke-linecap="round" stroke-linejoin="round">');
-  streams.forEach((s, i) => stream(s, out, id + (i + 1)));
-  out.push("</g></svg>\n");
+  root(out, id, H, streams);
   return { svg: out.join("\n"), g, stats };
 }
 
-module.exports = { page, sp, xcolor, html, stream, geometry };
+// ink's elements under the root group: paths in tenths of a bp (scaled by 0.1, y flipped), paint
+// in classes, whose rules go into a <style> scoped to the group's id, so that several gardens
+// can share one HTML page
+function root(out, id, H, streams) {
+  out.push("<style>" + ink.svg_style("#" + id + "g") + "</style>");
+  out.push('<g id="' + id + 'g" transform="matrix(.1 0 0 -.1 0 ' + fixed(H, 2) + ')" stroke-linecap="round" stroke-linejoin="round">');
+  for (const s of streams) if (s !== "") out.push(s);
+  out.push("</g></svg>\n");
+}
+
+module.exports = { page, sp, xcolor, html, root, geometry };

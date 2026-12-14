@@ -229,77 +229,153 @@ M.layer = (n) => { const old = cur; cur = n; return old; };
 M.tag = (t) => { const old = tag; tag = t; return old; };
 M.record = (on) => { recording = on; tag = null; };
 
-// SVG output, as florilegium-ink.lua's SVG backend writes it (florilegium-svg.lua): coordinates
-// in page bp, y up (the SVG's root group flips them); each fill or stroke is a <path>, a clip a
-// <clipPath> and a group that unclip() closes. A clip's id is "\x01" here; page.js numbers them.
-const sv = (d) => d.replace(/(\d)\.0(?!\d)/g, "$1");     // "12.0" -> "12"
-const hex3 = (c) => {
-  let r = "#";
-  for (let j = 0; j < 3; j++) {
-    const v = Math.max(0, Math.min(255, floor(Number(fixed(c[j], 3)) * 255 + 0.5)));
-    r += (v < 16 ? "0" : "") + v.toString(16);
-  }
-  return r;
-};
-// the opacity as the PDF graphics state rounds it: undefined for opaque
-const opac = (op) => { op = floor((op === undefined || op === null ? 1 : op) * 100 + 0.5); return op >= 100 ? undefined : op / 100; };
-const fmtg = (x) => String(Number(x.toPrecision(6)));     // %g for fractions 0..1
-
-function P(x, y) {
-  return fixed(T[0] * x + T[2] * y + T[4], 1) + " " + fixed(T[1] * x + T[3] * y + T[5], 1);
-}
+// ---------------------------------------------------------------- SVG output
+// As florilegium-ink.lua's SVG backend writes it (florilegium-svg.lua): coordinates in page bp,
+// y up, but in tenths of a bp, as integers (the SVG's root group scales by 0.1 and flips), and a
+// path in relative commands (m l c s z, a repeated command left implicit): each point is rounded
+// on its own and the next is written as the difference of the rounded integers, so no error adds
+// up. Each fill or stroke is a <path> whose paint is a class (svg_style() writes the classes), a
+// clip a <clipPath> and a group that unclip() closes (or else the end of the literal); clip ids
+// count literals and clips from svg_begin(prefix).
 let path = [];
-M.moveto = (x, y) => { path.push("M" + P(x, y)); };
-M.lineto = (x, y) => { path.push("L" + P(x, y)); };
-M.curveto = (x1, y1, x2, y2, x3, y3) => { path.push("C" + P(x1, y1) + " " + P(x2, y2) + " " + P(x3, y3)); };
-M.close = () => { path.push("Z"); };
-M.poly = function (pts, closed) {
-  path.push("M" + P(pts[0][0], pts[0][1]));
-  for (let i = 1; i < pts.length; i++) path.push("L" + P(pts[i][0], pts[i][1]));
-  if (closed) path.push("Z");
+let px = 0, py = 0, sx = 0, sy = 0, cmd = null;   // the current point and subpath start (tenths), last command
+function reset() { path = []; px = 0; py = 0; sx = 0; sy = 0; cmd = null; }
+// two numbers; a minus sign separates them by itself, and none is needed right after a letter
+function d2(dx, dy, first) {
+  if (first || dx < 0) return dy < 0 ? dx + "" + dy : dx + " " + dy;
+  return dy < 0 ? " " + dx + dy : " " + dx + " " + dy;
+}
+const hexCache = new WeakMap();
+function hex3(c) {
+  let s = hexCache.get(c);
+  if (s) return s;
+  const h = (v) => Math.max(0, Math.min(255, floor(Number(fixed(v, 3)) * 255 + 0.5)));
+  const r = h(c[0]), g = h(c[1]), b = h(c[2]);
+  if (r % 17 === 0 && g % 17 === 0 && b % 17 === 0) s = "#" + (r / 17).toString(16) + (g / 17).toString(16) + (b / 17).toString(16);
+  else s = "#" + [r, g, b].map((v) => (v < 16 ? "0" : "") + v.toString(16)).join("");
+  hexCache.set(c, s);
+  return s;
+}
+// the opacity in percent as the PDF graphics state rounds it: undefined for opaque
+const opac = (op) => { op = floor((op === undefined || op === null ? 1 : op) * 100 + 0.5); return op >= 100 ? undefined : op; };
+// "%.2f" without trailing zeros or a leading zero: 0.5 -> ".5", 3 -> "3"
+const short = (v) => v.toFixed(2).replace(/0+$/, "").replace(/\.$/, "").replace(/^0\./, ".");
+// paint as classes: one per distinct fill or stroke (color, opacity, width, dash, multiply), named
+// a..z, aa.. in order of first use
+let classes = new Map(), classNames = [], classRules = [];
+function classOf(key, rule) {
+  let n = classRules.length, name = "";
+  do { name = String.fromCharCode(97 + n % 26) + name; n = floor(n / 26) - 1; } while (n >= 0);
+  classes.set(key, name);
+  classNames.push(name); classRules.push(rule);
+  return name;
+}
+// clips: ids are `prefix`, the number of the literal and "c" and the number of the clip in it
+let svgId = "", svgLit = 0, svgNclip = 0, svgOpen = 0;
+// start a document: forget the classes, count literals and clips from 1 again
+M.svg_begin = (prefix) => {
+  classes = new Map(); classNames = []; classRules = [];
+  svgId = prefix || ""; svgLit = 0; svgNclip = 0; svgOpen = 0;
 };
+// the classes used since svg_begin as CSS, each selector under `scope` (the root group's id)
+M.svg_style = (scope) => classNames.map((n, i) => scope + " ." + n + "{" + classRules[i] + "}").join("");
+
+// a point -> integer tenths of a bp on the page
+const RX = (x, y) => floor((T[0] * x + T[2] * y + T[4]) * 10 + 0.5);
+const RY = (x, y) => floor((T[1] * x + T[3] * y + T[5]) * 10 + 0.5);
+M.moveto = (x, y) => {
+  const X = RX(x, y), Y = RY(x, y);
+  path.push("m" + d2(X - px, Y - py, true));
+  px = X; py = Y; sx = X; sy = Y; cmd = "l";                  // numbers after a moveto are lineto
+};
+M.lineto = (x, y) => {
+  const X = RX(x, y), Y = RY(x, y);
+  if (cmd === "l") path.push(d2(X - px, Y - py));
+  else { path.push("l" + d2(X - px, Y - py, true)); cmd = "l"; }
+  px = X; py = Y;
+};
+M.curveto = (x1, y1, x2, y2, x3, y3) => {
+  const X1 = RX(x1, y1), Y1 = RY(x1, y1), X2 = RX(x2, y2), Y2 = RY(x2, y2), X3 = RX(x3, y3), Y3 = RY(x3, y3);
+  let s;
+  if (cmd === "c") s = d2(X1 - px, Y1 - py); else { s = "c" + d2(X1 - px, Y1 - py, true); cmd = "c"; }
+  path.push(s + d2(X2 - px, Y2 - py) + d2(X3 - px, Y3 - py));
+  px = X3; py = Y3;
+};
+M.close = () => { path.push("z"); px = sx; py = sy; cmd = null; };
+M.poly = function (pts, closed) {
+  M.moveto(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) M.lineto(pts[i][0], pts[i][1]);
+  if (closed) M.close();
+};
+// where the first control point is the reflection of the last one through the joint, "s" leaves
+// it out, if the reflected rounded points land within 0.1 bp of it
 M.smooth = function (pts, closed, tension) {
   const n = pts.length;
   if (n < 3) return M.poly(pts, closed);
   const k = (tension === undefined || tension === null ? 1 : tension) / 6;
   const at = (i) => closed ? pts[(((i - 1) % n) + n) % n] : pts[Math.max(1, Math.min(n, i)) - 1];   // i is a Lua index
-  path.push("M" + P(pts[0][0], pts[0][1]));
+  M.moveto(pts[0][0], pts[0][1]);
   const last = closed ? n : n - 1;
+  const a = T[0] * 10, b = T[1] * 10, c = T[2] * 10, d = T[3] * 10, e = T[4] * 10 + 0.5, f = T[5] * 10 + 0.5;
+  let qx = null, qy = null;                                   // the last second control point (tenths)
   for (let i = 1; i <= last; i++) {
     const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
-    path.push("C" + P(p1[0] + (p2[0] - p0[0]) * k, p1[1] + (p2[1] - p0[1]) * k) + " " +
-      P(p2[0] - (p3[0] - p1[0]) * k, p2[1] - (p3[1] - p1[1]) * k) + " " + P(p2[0], p2[1]));
+    const x1 = p1[0] + (p2[0] - p0[0]) * k, y1 = p1[1] + (p2[1] - p0[1]) * k;
+    const x2 = p2[0] - (p3[0] - p1[0]) * k, y2 = p2[1] - (p3[1] - p1[1]) * k;
+    const X2 = floor(a * x2 + c * y2 + e), Y2 = floor(b * x2 + d * y2 + f);
+    const X3 = floor(a * p2[0] + c * p2[1] + e), Y3 = floor(b * p2[0] + d * p2[1] + f);
+    let s;
+    if (qx !== null && abs(2 * px - qx - (a * x1 + c * y1 + e - 0.5)) <= 1 && abs(2 * py - qy - (b * x1 + d * y1 + f - 0.5)) <= 1) {
+      if (cmd === "s") s = d2(X2 - px, Y2 - py); else { s = "s" + d2(X2 - px, Y2 - py, true); cmd = "s"; }
+    } else {
+      const X1 = floor(a * x1 + c * y1 + e), Y1 = floor(b * x1 + d * y1 + f);
+      if (cmd === "c") s = d2(X1 - px, Y1 - py); else { s = "c" + d2(X1 - px, Y1 - py, true); cmd = "c"; }
+      s += d2(X2 - px, Y2 - py);
+    }
+    path.push(s + d2(X3 - px, Y3 - py));
+    px = X3; py = Y3; qx = X2; qy = Y2;
   }
-  if (closed) path.push("Z");
+  if (closed) M.close();
 };
 M.circle = function (x, y, r) {
   const k = 0.5523 * r;
-  path.push("M" + P(x + r, y) + "C" + P(x + r, y + k) + " " + P(x + k, y + r) + " " + P(x, y + r) +
-    "C" + P(x - k, y + r) + " " + P(x - r, y + k) + " " + P(x - r, y) +
-    "C" + P(x - r, y - k) + " " + P(x - k, y - r) + " " + P(x, y - r) +
-    "C" + P(x + k, y - r) + " " + P(x + r, y - k) + " " + P(x + r, y) + "Z");
+  M.moveto(x + r, y);
+  M.curveto(x + r, y + k, x + k, y + r, x, y + r);
+  M.curveto(x - k, y + r, x - r, y + k, x - r, y);
+  M.curveto(x - r, y - k, x - k, y - r, x, y - r);
+  M.curveto(x + k, y - r, x + r, y - k, x + r, y);
+  M.close();
 };
-function take() { const s = sv(path.join("")); path = []; return s; }
+function take() { const s = path.join(""); reset(); return s; }
 
 M.fill = function (c, op, mult) {
-  const o = opac(op);
-  put('<path d="' + take() + '" fill="' + hex3(c) + '"' + (o !== undefined ? ' fill-opacity="' + fmtg(o) + '"' : "") +
-    (mult ? ' style="mix-blend-mode:multiply"' : "") + "/>");
+  const o = opac(op), col = hex3(c);
+  const key = col + "/" + (o === undefined ? "" : o) + (mult ? "m" : "");
+  const cl = classes.get(key) || classOf(key, "fill:" + col + (o !== undefined ? ";fill-opacity:" + short(o / 100) : "") +
+    (mult ? ";mix-blend-mode:multiply" : ""));
+  put('<path class="' + cl + '" d="' + take() + '"/>');
 };
 M.stroke = function (c, w, op, mult, dash) {
   const o = opac(op);
   let da;
-  if (dash) {                                  // "[2 2] 0" -> "2 2"
-    const a = /\[(.*?)\]/.exec(dash)[1].split(/\s+/).filter((v) => v !== "").map((v) => v.replace(/\.0$/, ""));
+  if (dash) {                                  // "[2 2] 0" -> "20 20" (tenths)
+    const a = /\[(.*?)\]/.exec(dash)[1].split(/\s+/).filter((v) => v !== "").map((v) => short(Number(v) * 10));
     if (a.length > 0) da = a.join(" ");
   }
-  put('<path d="' + take() + '" fill="none" stroke="' + hex3(c) + '" stroke-width="' + fixed(w, 2).replace(/\.0$/, "") + '"' +
-    (da ? ' stroke-dasharray="' + da + '"' : "") + (o !== undefined ? ' stroke-opacity="' + fmtg(o) + '"' : "") +
-    (mult ? ' style="mix-blend-mode:multiply"' : "") + "/>");
+  const col = hex3(c), ws = short(floor(w * 100 + 0.5) / 10);
+  const key = col + "/" + ws + "/" + (da || "") + "/" + (o === undefined ? "" : o) + (mult ? "m" : "");
+  const cl = classes.get(key) || classOf(key, "fill:none;stroke:" + col + ";stroke-width:" + ws +
+    (da ? ";stroke-dasharray:" + da : "") + (o !== undefined ? ";stroke-opacity:" + short(o / 100) : "") +
+    (mult ? ";mix-blend-mode:multiply" : ""));
+  put('<path class="' + cl + '" d="' + take() + '"/>');
 };
-M.clip = () => { put('<clipPath id="\x01"><path d="' + take() + '"/></clipPath><g clip-path="url(#\x01)">'); };
-M.unclip = () => { put("</g>"); };
-M.discard = () => { path = []; };
+M.clip = () => {
+  svgNclip++; svgOpen++;
+  const id = svgId + (svgLit + 1) + "c" + svgNclip;
+  put('<clipPath id="' + id + '"><path d="' + take() + '"/></clipPath><g clip-path="url(#' + id + ')">');
+};
+M.unclip = () => { svgOpen--; put("</g>"); };
+M.discard = () => { reset(); };
 M.flood = function (c, x0, y0, x1, y1) {
   M.poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], true);
   M.fill(c);
@@ -310,7 +386,8 @@ let sink = null;
 M.set_sink = (fn) => { sink = fn; };
 function literal(parts) {
   if (parts.length === 0) return 0;
-  const s = parts.join("\n");
+  const s = parts.join("\n") + "\n</g>".repeat(svgOpen);      // a literal closes the clip groups left open in it
+  svgLit++; svgNclip = 0; svgOpen = 0;
   if (sink) sink(s);
   return s.length;
 }
@@ -389,10 +466,11 @@ M.taper = function (x0, y0, x1, y1, x2, y2, x3, y3, w0, w1) {
   const [n2x, n2y] = nrm(x3 - x1, y3 - y1);
   const [n3x, n3y] = nrm(x3 - x2, y3 - y2);
   const h0 = w0 / 2, h1 = (2 * w0 + w1) / 6, h2 = (w0 + 2 * w1) / 6, h3 = w1 / 2;
-  path.push("M" + P(x0 + n0x * h0, y0 + n0y * h0) + "C" +
-    P(x1 + n1x * h1, y1 + n1y * h1) + " " + P(x2 + n2x * h2, y2 + n2y * h2) + " " + P(x3 + n3x * h3, y3 + n3y * h3) + "L" +
-    P(x3 - n3x * h3, y3 - n3y * h3) + "C" +
-    P(x2 - n2x * h2, y2 - n2y * h2) + " " + P(x1 - n1x * h1, y1 - n1y * h1) + " " + P(x0 - n0x * h0, y0 - n0y * h0) + "Z");
+  M.moveto(x0 + n0x * h0, y0 + n0y * h0);
+  M.curveto(x1 + n1x * h1, y1 + n1y * h1, x2 + n2x * h2, y2 + n2y * h2, x3 + n3x * h3, y3 + n3y * h3);
+  M.lineto(x3 - n3x * h3, y3 - n3y * h3);
+  M.curveto(x2 - n2x * h2, y2 - n2y * h2, x1 - n1x * h1, y1 - n1y * h1, x0 - n0x * h0, y0 - n0y * h0);
+  M.close();
 };
 
 M.catmull = function (pts, per) {
@@ -2188,17 +2266,6 @@ function html(h) {
   return [xcolor(parseInt(h.slice(0, 2), 16)), xcolor(parseInt(h.slice(2, 4), 16)), xcolor(parseInt(h.slice(4, 6), 16))];
 }
 
-// ---------------------------------------------------------------- streams -> SVG
-// ink writes SVG elements; number each stream's clips (two "\1" per clip) and close the groups
-// it left open, as florilegium-svg.lua does
-function stream(s, out, id) {
-  let n = 0;
-  s = s.replace(/\x01/g, () => { n++; return id + "c" + ((n + 1) >> 1); });
-  const opened = (s.match(/<g clip-path/g) || []).length, closed = (s.match(/<\/g>/g) || []).length;
-  if (s !== "") out.push(s);
-  for (let k = opened; k > closed; k--) out.push("</g>");
-}
-
 // ---------------------------------------------------------------- layout (florilegium.geometry)
 const SP_CM = 2.54 / (72.27 * 65536);
 function geometry(dimen) {
@@ -2244,6 +2311,8 @@ function page(o) {
 
   const streams = [];
   ink.set_sink((s) => streams.push(s));
+  const id = o.id || ("flo" + floor(Number(o.seed) || 0) + "-");
+  ink.svg_begin(id);
   const [ir, ig, ib] = html(o.ink || "2456C4");
   const [ar, ag, ab] = html(o.accent || "B4662F");
   ink.set_ink(ir, ig, ib); ink.set_accent(ar, ag, ab);
@@ -2284,7 +2353,6 @@ function page(o) {
 
   const CM = 72 / 2.54;
   const W = g.pw * CM, H = g.ph * CM;
-  const id = o.id || ("flo" + floor(Number(o.seed) || 0) + "-");
   const out = [bleed === undefined
     ? '<svg xmlns="http://www.w3.org/2000/svg" width="' + fixed(g.pw * 10, 2) + 'mm" height="' + fixed(g.ph * 10, 2) +
       'mm" viewBox="0 0 ' + fixed(W, 2) + " " + fixed(H, 2) + '">'
@@ -2296,13 +2364,21 @@ function page(o) {
     if (!/^[0-9a-fA-F]{6}$/.test(h)) throw new Error("florilegium: not a color (RRGGBB): '" + h + "'");
     out.push('<rect width="' + fixed(W, 2) + '" height="' + fixed(H, 2) + '" fill="#' + h.toLowerCase() + '"/>');
   }
-  out.push('<g transform="matrix(1 0 0 -1 0 ' + fixed(H, 2) + ')" stroke-linecap="round" stroke-linejoin="round">');
-  streams.forEach((s, i) => stream(s, out, id + (i + 1)));
-  out.push("</g></svg>\n");
+  root(out, id, H, streams);
   return { svg: out.join("\n"), g, stats };
 }
 
-module.exports = { page, sp, xcolor, html, stream, geometry };
+// ink's elements under the root group: paths in tenths of a bp (scaled by 0.1, y flipped), paint
+// in classes, whose rules go into a <style> scoped to the group's id, so that several gardens
+// can share one HTML page
+function root(out, id, H, streams) {
+  out.push("<style>" + ink.svg_style("#" + id + "g") + "</style>");
+  out.push('<g id="' + id + 'g" transform="matrix(.1 0 0 -.1 0 ' + fixed(H, 2) + ')" stroke-linecap="round" stroke-linejoin="round">');
+  for (const s of streams) if (s !== "") out.push(s);
+  out.push("</g></svg>\n");
+}
+
+module.exports = { page, sp, xcolor, html, root, geometry };
 
 };
 defs["ornaments.js"] = function (module, exports, require) {
@@ -2331,6 +2407,7 @@ function sheet(w, h, id, fn, o) {
   o = o || {};
   const streams = [];
   ink.set_sink((s) => streams.push(s));
+  ink.svg_begin(id);
   const [ir, ig, ib] = page.html(o.ink || "2456C4");
   const [ar, ag, ab] = page.html(o.accent || "B4662F");
   ink.set_ink(ir, ig, ib); ink.set_accent(ar, ag, ab);
@@ -2344,10 +2421,8 @@ function sheet(w, h, id, fn, o) {
   } finally { ink.set_sink(null); ink.set_pale(old); }
   const CM = 72 / 2.54, W = w * CM, H = h * CM;
   const out = ['<svg xmlns="http://www.w3.org/2000/svg" width="' + fixed(w * 10, 2) + 'mm" height="' + fixed(h * 10, 2) +
-    'mm" viewBox="0 0 ' + fixed(W, 2) + " " + fixed(H, 2) + '">',
-    '<g transform="matrix(1 0 0 -1 0 ' + fixed(H, 2) + ')" stroke-linecap="round" stroke-linejoin="round">'];
-  streams.forEach((s, i) => page.stream(s, out, id + (i + 1)));
-  out.push("</g></svg>\n");
+    'mm" viewBox="0 0 ' + fixed(W, 2) + " " + fixed(H, 2) + '">'];
+  page.root(out, id, H, streams);
   return out.join("\n");
 }
 
@@ -2363,22 +2438,40 @@ function band(o) {
     ink: o.ink, accent: o.accent, season: o.season, visitors: o.visitors, id: o.id || ("flo" + o.seed + "b" + W + "-") });
   return unclip(r.svg, W, H, 60);
 }
+// the page's safety clip (its first clipPath: rectangles, as ink writes them, in relative
+// tenths of a bp) is pushed `far` bp out along the sheet's edges
 function unclip(svg, Wmm, Hmm, far) {
   const re = /(<clipPath id="[^"]+"><path d=")([^"]+)("\/><\/clipPath>)/;
   const m = re.exec(svg);
   if (!m) return svg;
-  const Wpt = Wmm / PT_MM, Hpt = Hmm / PT_MM;
-  const rr = /M([-\d.]+) ([-\d.]+)L([-\d.]+) ([-\d.]+)L([-\d.]+) ([-\d.]+)L([-\d.]+) ([-\d.]+)Z/g;
+  const Wt = 10 * Wmm / PT_MM, Ht = 10 * Hmm / PT_MM, F = 10 * far;
+  // the subpaths as absolute points (m starts one, the pairs after it are lines, z closes)
+  const subs = [];
+  let x = 0, y = 0, x0 = 0, y0 = 0, cur = null, t;
+  const tok = /[mlz]|-?\d+/g, nums = [];
+  while ((t = tok.exec(m[2]))) {
+    if (t[0] === "z") { x = x0; y = y0; cur = null; }
+    else if (t[0] === "m") cur = "m";
+    else if (t[0] === "l") cur = "l";
+    else {
+      nums.push(+t[0]);
+      if (nums.length === 2) {
+        x += nums[0]; y += nums[1]; nums.length = 0;
+        if (cur === "m") { x0 = x; y0 = y; subs.push([[x, y]]); cur = "l"; }
+        else subs[subs.length - 1].push([x, y]);
+      }
+    }
+  }
   const rects = [];
-  let r;
-  while ((r = rr.exec(m[2]))) {
-    let x1 = Math.min(+r[1], +r[3]), x2 = Math.max(+r[1], +r[3]);
-    let y1 = Math.min(+r[2], +r[6]), y2 = Math.max(+r[2], +r[6]);
-    if (x1 < 8) x1 -= far;
-    if (y1 < 8) y1 -= far;
-    if (y2 > Hpt - 30) y2 += far;
-    if (x2 > Wpt - 30) x2 += far;
-    rects.push("M" + x1 + " " + y1 + "L" + x2 + " " + y1 + "L" + x2 + " " + y2 + "L" + x1 + " " + y2 + "Z");
+  for (const p of subs) {
+    if (p.length !== 4) return svg;
+    let x1 = Math.min(p[0][0], p[1][0]), x2 = Math.max(p[0][0], p[1][0]);
+    let y1 = Math.min(p[0][1], p[2][1]), y2 = Math.max(p[0][1], p[2][1]);
+    if (x1 < 80) x1 -= F;
+    if (y1 < 80) y1 -= F;
+    if (y2 > Ht - 300) y2 += F;
+    if (x2 > Wt - 300) x2 += F;
+    rects.push("M" + x1 + " " + y1 + "H" + x2 + "V" + y2 + "H" + x1 + "Z");
   }
   return svg.replace(m[0], m[1] + rects.join("") + m[3]);
 }
@@ -2550,15 +2643,15 @@ root.FlorilegiumGarden = { page: req("page.js").page, band: O.band, tailgarden: 
   // the same 40 bp that make_gardens.py gives the static picture, so both are clipped alike
   var BLEED = "40bp";
 
-  function grow(el, s) {
+  function grow(el, s, i) {
     var d = el.getAttribute("data-florilegium").split(" ");   // seed ink accent [season] [novisitors]
     var o = { seed: +d[0], ink: d[1], accent: d[2], paper: s.W + "x" + H,
       left: s.left + "mm", right: s.right + "mm", top: TOP + "mm", bottom: BOTTOM + "mm",
-      headsep: "0mm", headheight: "0pt", textend: TEXTEND + "mm", bleed: BLEED, id: "flo" + d[0] + "w" + s.W + "-" };
+      headsep: "0mm", headheight: "0pt", textend: TEXTEND + "mm", bleed: BLEED, id: "flo" + d[0] + "p" + i + "w" + s.W + "-" };   // ids unique on the page: they scope the paint classes
     if (d[3] && d[3] !== "summer") o.season = d[3];
     if (d[4] === "novisitors") o.visitors = false;
     var svg = F.page(o).svg;
-    var inner = svg.slice(svg.indexOf("<g transform"), svg.lastIndexOf("</svg>"));
+    var inner = svg.slice(svg.indexOf("<style"), svg.lastIndexOf("</svg>"));   // the scoped paint classes and the root group
     var doc = new DOMParser().parseFromString('<svg xmlns="' + NS + '"><g class="flo-garden" transform="scale(' + PT_MM + ')">' +
       inner + "</g></svg>", "image/svg+xml");
     var g = doc.documentElement.firstChild;
@@ -2614,7 +2707,7 @@ root.FlorilegiumGarden = { page: req("page.js").page, band: O.band, tailgarden: 
     if (!(m.w > 80 && m.h > 80)) return false;
     var s = sheet(m.w, m.h);
     if (done[i] !== s.W) {
-      var g = grow(el, s);
+      var g = grow(el, s, i);
       var old = el.querySelector(".flo-garden"), img = el.querySelector("image");
       el.insertBefore(g, el.firstChild);
       if (old) el.removeChild(old);
@@ -2712,7 +2805,7 @@ root.FlorilegiumGarden = { page: req("page.js").page, band: O.band, tailgarden: 
   }
 
   function parse(svg, cls) {
-    var inner = svg.slice(svg.indexOf("<g transform"), svg.lastIndexOf("</svg>"));
+    var inner = svg.slice(svg.indexOf("<style"), svg.lastIndexOf("</svg>"));   // the scoped paint classes and the root group
     var doc = new DOMParser().parseFromString('<svg xmlns="' + NS + '"><g class="' + cls + '" transform="scale(' + PT_MM + ')">' +
       inner + "</g></svg>", "image/svg+xml");
     var g = doc.documentElement.firstChild;

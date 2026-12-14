@@ -303,7 +303,7 @@ DW Pica, and Latin Modern renamed as its license asks), so nothing is fetched fr
 
 `js/` is a hand port of the grown margin to plain JavaScript, made to put the garden on the
 part-title pages of an ePub: an e-reader can't load the playground's WebAssembly Lua, but it can
-run one small script. `js/dist/florilegium-garden.js` (~125 KB, no dependencies) holds the engine
+run one small script. `js/dist/florilegium-garden.js` (~130 KB, no dependencies) holds the engine
 and a part-title script that measures the reader's page and regrows the garden, with the same seed,
 on a sheet of that page's shape; with scripts off, a static garden stays in its place. It covers the
 flora theme without the header, animation or initials, and draws the same garden as

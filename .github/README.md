@@ -7,9 +7,9 @@ the procedurally grown Delft-blue margins for LuaLaTeX, adapted to put those gar
 It adds three things:
 - [`js/`](../js/README.md) — a JavaScript port of the garden generator, the same garden as the Lua, so an ePub can regrow a garden to the reader's screen;
 - [`ebook-build/`](../ebook-build/SKILL.md) — a Claude skill, in Russian, that builds and verifies ePub, FB2 and MOBI from a Markdown manuscript, with gardens on part-title pages and in chapters;
-- [`examples/`](../examples/war-in-heaven/README.md) — a short story built every way the skill can build it.
+- [`examples/`](../examples/war-in-heaven/README.md) — a short story built every way the skill can build it, with flowers and with a forest.
 
-On top of upstream v1.3 it also has a forest theme (`theme=forest`, oaks by Ilse Funkhouser) and a
+On top of upstream v1.3 it also has a forest theme (`theme=forest`, oaks by Ilse Funkhouser; [pictures and examples](#лес)) and a
 faster SVG path: ink writes compact SVG itself, about 2× faster and less than half the size, in Lua
 and in the JS port alike.
 
@@ -35,8 +35,8 @@ Upstream's own README is [`README.md`](../README.md); everything there still hol
 |---|---|
 | [`js/`](../js/README.md) | Порт генератора на JavaScript: страница с садом, заставка главы, концовка, плитка буквицы и скрипты живых страниц ePub. Один файл [`js/dist/florilegium-garden.js`](../js/dist/florilegium-garden.js), около 130 КБ, без зависимостей |
 | [`ebook-build/`](../ebook-build/SKILL.md) | Скилл для Claude: сборка ePub, FB2, MOBI, Markdown и фрагментов из глав в Markdown, проверка готовых файлов, режимы, альфа-сборки, сады, переносимый комплект проекта |
-| [`examples/war-in-heaven/`](../examples/war-in-heaven/README.md) | Рассказ «Война в Раю», собранный тремя способами: спокойно, с садами, с живым садом |
-| [`florilegium-theme-oak.lua`](../florilegium-theme-oak.lua), [`florilegium-theme-forest.lua`](../florilegium-theme-forest.lua) | Тема `theme=forest`: вместо растения на полях растёт лес из дубов, рядами, дальние меньше и бледнее, с лугом под каждым рядом; на последней странице второй лес под текстом. Дубы взяты из форка [funkhouserw/florilegium](https://github.com/funkhouserw/florilegium) (Ilse Funkhouser, MIT). Демо — [`forest.tex`](../forest.tex), примеры с картинками (сезоны, плотность, чернила, отдельные деревья) — в [`README.md`](../README.md#themes) |
+| [`examples/war-in-heaven/`](../examples/war-in-heaven/README.md) | Рассказ «Война в Раю», собранный пятью способами: спокойно, с садами, с живым садом, с лесом, с живым лесом |
+| [`florilegium-theme-oak.lua`](../florilegium-theme-oak.lua), [`florilegium-theme-forest.lua`](../florilegium-theme-forest.lua) | Тема `theme=forest`: вместо растения на полях растёт лес из дубов, рядами, дальние меньше и бледнее, с лугом под каждым рядом; на последней странице второй лес под текстом. Растёт и в книгах: шмуцтитулы, заставки и концовки глав. Дубы взяты из форка [funkhouserw/florilegium](https://github.com/funkhouserw/florilegium) (Ilse Funkhouser, MIT). Демо — [`forest.tex`](../forest.tex), примеры с картинками — [ниже](#лес) |
 | [`tools/bench/`](../tools/bench/) | Замеры скорости и размера SVG и сравнение страниц как картинок в Chromium |
 | всё остальное | florilegium [v1.3](https://github.com/kevinraymond/florilegium/releases/tag/v1.3), с одной переделкой: SVG теперь пишет сам `florilegium-ink.lua`, а не перевод PDF-операторов. Пути относительные, в целых десятых пункта, краски — CSS-классы. Страница в среднем ~2 МБ вместо ~5 МБ и рисуется примерно вдвое быстрее; рисунок тот же, байты другие (PDF для LuaLaTeX не изменился) |
 
@@ -61,9 +61,76 @@ FB2 и MOBI (здесь их показывает Calibre). Текст пове�
 | Спокойная | [epub](../examples/war-in-heaven/книги/Война_в_Раю.epub) | [fb2](../examples/war-in-heaven/книги/Война_в_Раю.fb2) | [mobi](../examples/war-in-heaven/книги/Война_в_Раю.mobi) |
 | С садами | [epub](../examples/war-in-heaven/книги/Война_в_Раю_сад.epub) | [fb2](../examples/war-in-heaven/книги/Война_в_Раю_сад.fb2) | — |
 | Живой сад | [epub](../examples/war-in-heaven/книги/Война_в_Раю_живой_сад.epub) | — | — |
-| Фрагмент: пролог и главы 1–2 | [спокойный](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент.epub), [с садами](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент_сад.epub), [живой](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент_живой_сад.epub) | — | — |
+| Лес | [epub](../examples/war-in-heaven/книги/Война_в_Раю_лес.epub) | [fb2](../examples/war-in-heaven/книги/Война_в_Раю_лес.fb2) | — |
+| Живой лес | [epub](../examples/war-in-heaven/книги/Война_в_Раю_живой_лес.epub) | — | — |
+| Фрагмент: пролог и главы 1–2 | [спокойный](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент.epub), [с садами](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент_сад.epub), [живой](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент_живой_сад.epub), [лес](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент_лес.epub), [живой лес](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент_живой_лес.epub) | — | — |
 
 Живой сад виден в Apple Books и в читалках на браузерном движке. Где скриптов нет (e-ink, Kindle, FB2, MOBI), остаётся та же картинка, что в садовой сборке.
+
+## Лес
+
+С `theme=forest` на полях растёт не цветок, а лес из старых дубов. Три ряда стоят друг за другом: дальние деревья выше на странице, меньше и бледнее, под каждым рядом луг, как туман. На последней странице второй лес растёт под текстом. Кроны обходят текст и колонтитул. С `aging` по книге идут весна, лето и осень (листопад, тыквы, летучие мыши), а `density` убирает ряды.
+
+![Страница и последняя страница с темой forest](../gallery/forest.png)
+
+В документе LaTeX это обычная тема:
+
+```latex
+\usepackage[grown,theme=forest,aging]{florilegium}       % три ряда дубов, от весны к осени
+\usepackage[grown,theme=forest,density=0.5]{florilegium} % два ряда; ниже 0.3 один
+\florilegiumage{0.8}                                     % осень с этой страницы
+\florilegiumtheme{forest}                                % или лес только с этой страницы
+\florilegiumdraw{oak}{1}                                 % один дуб внутри tikzpicture
+```
+
+Без TeX те же страницы рисует `florilegium-svg.lua`, около двух секунд на страницу. Весна, лето и осень, seed 4:
+
+![Лес весной, летом и осенью](../gallery/forest-seasons.png)
+
+```sh
+lua5.4 florilegium-svg.lua --seed 4 --theme forest --season spring > spring.svg   # и summer, autumn
+```
+
+Плотность 0.5 и 0.2, сепия осенью и зелёные чернила на последней странице:
+
+![Лес при плотности 0.5 и 0.2, сепией и зелёным на последней странице](../gallery/forest-dials.png)
+
+```sh
+lua5.4 florilegium-svg.lua --seed 9 --theme forest --density 0.5 > two-rows.svg
+lua5.4 florilegium-svg.lua --seed 9 --theme forest --density 0.2 > one-row.svg
+lua5.4 florilegium-svg.lua --seed 9 --theme forest --season autumn --ink 5B2A1F > sepia.svg
+lua5.4 florilegium-svg.lua --seed 11 --theme forest --ink 2F6B4F --textend 140mm > last-page.svg
+```
+
+Деревья растут и сами по себе, в рамке любого размера: `tools/trees/oak.lua` растит один дуб, `tools/trees/forest.lua` лес, зелёным или синим. Сезон, число рядов и деревьев и дымка над дальними рядами задаются переменными окружения:
+
+![Один дуб 14×16 см и осенний лес 28×14 см](../gallery/forest-trees.png)
+
+```sh
+mkdir -p build/trees                                                  # сюда пишут оба скрипта
+lua5.4 tools/trees/oak.lua oak-3 14 16 3 green                        # -> build/trees/oak-3.svg
+SEASON=autumn lua5.4 tools/trees/forest.lua forest-5 28 14 5 green    # -> build/trees/forest-5.svg
+ROWS=2 TREES=4 HAZE=0.6 lua5.4 tools/trees/forest.lua wood 30 12 8 blue
+```
+
+Двухстраничное демо для LuaLaTeX: [`forest.tex`](../forest.tex) (`make forest.pdf`).
+
+### Лес в книге
+
+Тот же лес растёт и в электронной книге: на шмуцтитулах частей, в заставках и концовках глав. Достаточно `"garden_generator": {"theme": "forest"}` в `book.json`, а чтобы у книги были и цветы, и лес, — режим со своей папкой садов:
+
+```json
+"modes": {
+  "лес": {"gardens": true, "chapter_gardens": true, "gardens_dir": "gardens/лес",
+         "gardens_suffix": "_лес", "garden_generator": {"theme": "forest"}}
+}
+```
+
+![Лес в ePub: начало главы, шмуцтитул, конец главы, шмуцтитул](../examples/war-in-heaven/снимки/лес.png)
+
+На шмуцтитуле лес растёт от края до края листа и тает к краям картинки, кроны обходят угол с названием. Заставка — полоса леса с прямыми боками, концовка — три дуба на лугу; буквица остаётся плиткой с лозой. Живой сад умеет и лес: тот же движок на JS (дубы перенесены с Lua, `js/src/oak.js` и `forest.js`) выращивает лес под экран читалки на шмуцтитуле, полосу леса в заставке и дубы на лугу в концовке главы. Режим с ним — `"gardens_live": true` рядом с `"theme": "forest"`. Примеры — режимы «лес» и «живой лес» у «Войны в Раю», книги в таблице ниже.
+
+![Живой лес в ePub: начало главы, шмуцтитул, конец главы](../examples/war-in-heaven/снимки/живой_лес.png)
 
 ## Как собирается книга
 

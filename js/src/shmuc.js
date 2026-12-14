@@ -30,12 +30,15 @@
   var BLEED = "40bp";
 
   function grow(el, s, i) {
-    var d = el.getAttribute("data-florilegium").split(" ");   // seed ink accent [season] [novisitors]
+    var d = el.getAttribute("data-florilegium").split(" ");   // seed ink accent [season] [novisitors] [forest]
     var o = { seed: +d[0], ink: d[1], accent: d[2], paper: s.W + "x" + H,
       left: s.left + "mm", right: s.right + "mm", top: TOP + "mm", bottom: BOTTOM + "mm",
       headsep: "0mm", headheight: "0pt", textend: TEXTEND + "mm", bleed: BLEED, id: "flo" + d[0] + "p" + i + "w" + s.W + "-" };   // ids unique on the page: they scope the paint classes
     if (d[3] && d[3] !== "summer") o.season = d[3];
-    if (d[4] === "novisitors") o.visitors = false;
+    for (var k = 4; k < d.length; k++) {                   // then words: novisitors, forest
+      if (d[k] === "novisitors") o.visitors = false;
+      else if (d[k] === "forest") o.theme = "forest";
+    }
     var svg = F.page(o).svg;
     var inner = svg.slice(svg.indexOf("<style"), svg.lastIndexOf("</svg>"));   // the scoped paint classes and the root group
     var doc = new DOMParser().parseFromString('<svg xmlns="' + NS + '"><g class="flo-garden" transform="scale(' + PT_MM + ')">' +
@@ -87,6 +90,38 @@
     return { w: w, h: h };
   }
 
+  // the forest grows past the sheet: as on the static picture (make_gardens.py's edge_fade), it
+  // fades out toward the left, right and bottom over FADE mm, so no straight edge shows
+  var FADE = 12;
+  function fade(el, garden, i, W) {
+    var vb = el.getAttribute("viewBox").split(" ").map(Number);
+    var x = vb[0], y = vb[1], w = vb[2], h = vb[3], id = "flo-fade" + i + "w" + W;
+    var f = Math.min(0.45, FADE / w), fv = Math.min(0.45, FADE / h);
+    var ease = [[0, 0], [0.25, 0.156], [0.5, 0.5], [0.75, 0.844], [1, 1]];   // smoothstep
+    var stops = function (a, b, flip) {
+      return ease.map(function (e) {
+        var o = flip ? 1 - e[0] : e[0];
+        return '<stop offset="' + (a + (b - a) * o).toFixed(4) + '" stop-color="#fff" stop-opacity="' + e[1] + '"/>';
+      });
+    };
+    var hs = stops(0, f, false).concat(stops(1 - f, 1, true).reverse());
+    var vs = ['<stop offset="0" stop-color="#fff"/>'].concat(stops(1 - fv, 1, true).reverse());
+    var src = '<svg xmlns="' + NS + '"><defs class="flo-fade">' +
+      '<linearGradient id="' + id + 'gh" gradientUnits="userSpaceOnUse" x1="' + x + '" y1="0" x2="' + (x + w) + '" y2="0">' + hs.join("") + "</linearGradient>" +
+      '<linearGradient id="' + id + 'gv" gradientUnits="userSpaceOnUse" x1="0" y1="' + y + '" x2="0" y2="' + (y + h) + '">' + vs.join("") + "</linearGradient>" +
+      '<mask id="' + id + 'h" maskUnits="userSpaceOnUse" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '">' +
+      '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="url(#' + id + 'gh)"/></mask>' +
+      '<mask id="' + id + 'v" maskUnits="userSpaceOnUse" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '">' +
+      '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="url(#' + id + 'gv)"/></mask>' +
+      '</defs><g class="flo-fadewrap" mask="url(#' + id + 'v)"><g mask="url(#' + id + 'h)"/></g></svg>';
+    var doc = new DOMParser().parseFromString(src, "image/svg+xml");
+    var defs = document.importNode(doc.documentElement.firstChild, true);
+    var wrap = document.importNode(doc.documentElement.lastChild, true);
+    el.insertBefore(defs, garden);
+    el.insertBefore(wrap, garden);
+    wrap.firstChild.appendChild(garden);
+  }
+
   var done = {};
   function render(el, i) {
     var m = measure(el);
@@ -94,12 +129,15 @@
     var s = sheet(m.w, m.h);
     if (done[i] !== s.W) {
       var g = grow(el, s, i);
-      var old = el.querySelector(".flo-garden"), img = el.querySelector("image");
+      var old = el.querySelector(".flo-fadewrap") || el.querySelector(".flo-garden"), img = el.querySelector("image");
+      var oldDefs = el.querySelector(".flo-fade");
       el.insertBefore(g, el.firstChild);
-      if (old) el.removeChild(old);
+      if (old) old.parentNode.removeChild(old);
+      if (oldDefs) oldDefs.parentNode.removeChild(oldDefs);
       if (img) img.parentNode.removeChild(img);
       place(el, s);
       frame(el, s);
+      if (/\bforest\b/.test(el.getAttribute("data-florilegium"))) fade(el, g, i, s.W);
       el.setAttribute("data-florilegium-sheet", s.W + "x" + H);
       done[i] = s.W;
     }

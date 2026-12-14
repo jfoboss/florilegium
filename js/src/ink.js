@@ -168,6 +168,10 @@ M.paper = [0.995, 0.993, 0.985];
 M.set_lift = (v) => { const old = lift; lift = v; return old; };
 M.get_lift = () => lift;
 M.set_pale = (v) => { const old = pale; pale = v; return old; };
+M.get_pale = () => pale;
+// the current ramp, to come back to after painting in another hue (oak: bark, then leaves)
+M.get_ramp = () => ramp.slice();
+M.use_ramp = (r) => { ramp = r; };
 
 // ---------------------------------------------------------------- transforms
 let T = [CM, 0, 0, CM, 0, 0];

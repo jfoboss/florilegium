@@ -9,6 +9,8 @@
 const ink = require("./ink.js");
 const F = require("./flora.js");
 const page = require("./page.js");
+const oak = require("./oak.js");
+const forest = require("./forest.js");
 const fixed = ink.fixed;
 
 const { sin, cos, pow } = Math;
@@ -222,4 +224,32 @@ function tile(o) {
   }, o);
 }
 
-module.exports = { band, tailgarden, vignette, tile, sheet, unclip };
+
+// ---------------------------------------------------------------- the forest's ornaments
+// theme forest (forest.js, oak.js): a strip of oaks for the headpiece and a few oaks on a
+// meadow at the chapter's end, as ebook-build's forest_render.lua draws the static pictures.
+// The trees are grown k times larger and scaled down: an oak's bark plates and leaves have a
+// size of their own, and a small frame would look coarse. Width in mm; trees by width.
+function oaks(o, w, h, rows, trees, k, clip, id) {
+  let age = o.season;
+  const season = typeof age === "string" && isNaN(Number(age)) ? age : forest.season_of(age === undefined ? undefined : Number(age));
+  return sheet(w, h, id, () => {
+    ink.scale(1 / k);
+    oak.forest(ink.rng(Math.floor(Number(o.seed)) * 7919 + 17), {
+      w: w * k, h: h * k, rows, trees, season, ink: "blue", extras: o.visitors !== false, haze: 0.6,
+      clip: clip ? [0, w * k] : undefined,
+    });
+  }, o);
+}
+function forestband(o) {
+  const W = o.width, H = o.height || 80;
+  return oaks(o, W / 10, H / 10, 2, Math.max(1, Math.round(W / 64)), 2, true, o.id || ("flo" + o.seed + "fb" + W + "-"));
+}
+function foresttail(o) {
+  const W = o.width, H = o.height || 26;
+  const intensity = o.intensity === undefined ? 1 : o.intensity;
+  return oaks(Object.assign({}, o, { intensity }), W / 10, H / 10, 1, Math.max(1, Math.round(W / 23)), 3, false,
+    o.id || ("flo" + o.seed + "ft" + W + "x" + H + "-"));
+}
+
+module.exports = { band, tailgarden, vignette, tile, sheet, unclip, forestband, foresttail };

@@ -4,7 +4,7 @@
 const fs = require("fs");
 const path = require("path");
 const js = path.resolve(__dirname, "../src");
-const mods = ["ink.js", "flora.js", "grow.js", "page.js", "ornaments.js"];
+const mods = ["ink.js", "flora.js", "grow.js", "oak.js", "forest.js", "page.js", "ornaments.js"];
 const lic = fs.readFileSync(process.argv[2] || path.resolve(__dirname, "../../LICENSE"), "utf8").trim();
 const out = [
   "/*! florilegium-garden: the florilegium garden in JS for ePub (a port of the Lua).",
@@ -22,7 +22,7 @@ for (const m of mods) {
   out.push("};");
 }
 out.push("var O = req(\"ornaments.js\");");
-out.push("root.FlorilegiumGarden = { page: req(\"page.js\").page, band: O.band, tailgarden: O.tailgarden, vignette: O.vignette, tile: O.tile, version: 2 };");
+out.push("root.FlorilegiumGarden = { page: req(\"page.js\").page, band: O.band, tailgarden: O.tailgarden, vignette: O.vignette, tile: O.tile, forestband: O.forestband, foresttail: O.foresttail, version: 3 };");
 out.push("})(typeof window !== \"undefined\" ? window : this);");
 out.push(fs.readFileSync(path.join(js, "shmuc.js"), "utf8"));
 out.push(fs.readFileSync(path.join(js, "chapter.js"), "utf8"));

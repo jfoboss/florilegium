@@ -404,12 +404,14 @@ def check_live(cfg, rep: Report, name, fmt, path: Path, gparts, gpages, names, o
     with zipfile.ZipFile(path) as z:
         js = z.read(js_name).decode("utf-8")
     seeds = sorted({int(re.search(r'data-florilegium="(\d+)', t).group(1)) for t in live_pages.values()})
+    # лес (слово forest в данных): страница растит дубы, их число — в stats.trees
+    forest = any(re.search(r'data-florilegium="[^"]*\bforest\b', t) for t in live_pages.values())
     probe = "var window = {};\n" + js + ("\n;(function () { var F = window.FlorilegiumGarden, out = [];\n"
              "%s.forEach(function (s) { [[120, 36, 12], [90, 27, 9]].forEach(function (w) {\n"
              "  var t = Date.now(), r = F.page({ seed: s, paper: w[0] + 'x200', left: w[1] + 'mm', right: w[2] + 'mm',\n"
-             "    top: '36mm', bottom: '12mm', headsep: '0mm', headheight: '0pt', textend: '50mm' });\n"
-             "  out.push([s, w[0], r.svg.length, r.stats.motifs, Date.now() - t]); }); });\n"
-             "console.log(JSON.stringify(out)); })();\n") % json.dumps(seeds)
+             "    top: '36mm', bottom: '12mm', headsep: '0mm', headheight: '0pt', textend: '50mm', bleed: '40bp', theme: %s });\n"
+             "  out.push([s, w[0], r.svg.length, r.stats.motifs || r.stats.trees * 10, Date.now() - t]); }); });\n"
+             "console.log(JSON.stringify(out)); })();\n") % (json.dumps(seeds), json.dumps("forest" if forest else "flora"))
     with tempfile.TemporaryDirectory() as td:
         f = Path(td, "probe.js")
         f.write_text(probe, encoding="utf-8")
@@ -480,11 +482,14 @@ def check_chapter_gardens(cfg, rep: Report, name, fmt, path: Path, chs, files, n
     with zipfile.ZipFile(path) as z:
         js = z.read(js_name).decode("utf-8")
     seed = int(re.search(r'data-florilegium-(?:band|tail)="(\d+)', next(iter(pages.values()))).group(1))
+    # лес: заставка — полоса дубов, сад в конце — несколько дубов на лугу
+    forest = any(re.search(r'data-florilegium-(?:band|tail)="[^"]*\bforest\b', t) for t in pages.values())
+    band, tail = ("F.forestband", "F.foresttail") if forest else ("F.band", "F.tailgarden")
     probe = "var window = {};\n" + js + ("\n;(function () { var F = window.FlorilegiumGarden, s = %d, out = [];\n"
-             "out.push(F.band({ seed: s, width: 114, height: 80 }).length);\n"
-             "out.push(F.tailgarden({ seed: s, width: 114, height: 60 }).length);\n"
+             "out.push(%s({ seed: s, width: 114, height: 80 }).length);\n"
+             "out.push(%s({ seed: s, width: 114, height: %d }).length);\n"
              "out.push(F.vignette({ seed: s }).length, F.tile({ seed: s }).length);\n"
-             "console.log(JSON.stringify(out)); })();\n") % seed
+             "console.log(JSON.stringify(out)); })();\n") % (seed, band, tail, 26 if forest else 60)
     with tempfile.TemporaryDirectory() as td:
         f = Path(td, "probe.js")
         f.write_text(probe, encoding="utf-8")

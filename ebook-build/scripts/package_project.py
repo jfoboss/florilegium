@@ -39,7 +39,7 @@ DIRS = {
     "en": {"books": "books", "chapters": "chapters", "tools": "tools", "materials": "materials"},
 }
 TOOLS = ["ebook_common.py", "build_book.py", "verify_book.py", "package_project.py",
-         "compare_remontage.py", "setup_env.sh", "make_gardens.py", "florilegium-garden.js", "garden_render.js"]
+         "compare_remontage.py", "setup_env.sh", "make_gardens.py", "florilegium-garden.js", "garden_render.js", "forest_render.lua"]
 
 
 def md5(p: Path) -> str:
@@ -240,17 +240,28 @@ def main():
                 src = cfg.path(over[key])
                 shutil.copy2(src, root / sub / src.name)
                 over[key] = f"{sub}/{src.name}"
+    # gardens_dir режима (свой набор садов, например лес): папка едет целиком в tools/gardens/
+    for m, over in (new.get("modes") or {}).items():
+        if isinstance(over, dict) and over.get("gardens_dir"):
+            src = cfg.path(over["gardens_dir"])
+            rel = f"{d['tools']}/gardens/{Path(over['gardens_dir']).name}"
+            if src and src.exists():
+                shutil.copytree(src, root / rel, dirs_exist_ok=True)
+            else:
+                print(f"  WARN: садов режима «{m}» ({over['gardens_dir']}) нет — в комплект не попали")
+            over["gardens_dir"] = rel
     # сады в главах (заставки, буквицы, концовки): папка картинок едет в комплект
     # (после возврата режимов: load_config убирает modes, и сады, включённые
     # только в садовом режиме, иначе искались бы в несуществующем new["modes"])
     orig_cfg = orig
     cg_where = [new] if orig_cfg.get("chapter_gardens") else []
+    # (режим с gardens_dir везёт сады глав в своей папке, выше)
     cg_where += [new["modes"][m] for m, mv in (orig_cfg.get("modes") or {}).items()
-                 if isinstance(mv, dict) and mv.get("chapter_gardens")]
+                 if isinstance(mv, dict) and mv.get("chapter_gardens") and not mv.get("gardens_dir")]
     if cg_where:
         cg_src = orig_cfg.get("chapter_gardens") or next(
             mv["chapter_gardens"] for mv in (orig_cfg.get("modes") or {}).values()
-            if isinstance(mv, dict) and mv.get("chapter_gardens"))
+            if isinstance(mv, dict) and mv.get("chapter_gardens") and not mv.get("gardens_dir"))
         probe = dict(cfg)
         probe["chapter_gardens"] = {**CHAPTER_GARDEN_DEFAULTS, **(cg_src if isinstance(cg_src, dict) else {})}
         dst = root / d["tools"] / "gardens" / "chapters"

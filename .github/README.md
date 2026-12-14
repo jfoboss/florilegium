@@ -9,6 +9,10 @@ It adds three things:
 - [`ebook-build/`](../ebook-build/SKILL.md) — a Claude skill, in Russian, that builds and verifies ePub, FB2 and MOBI from a Markdown manuscript, with gardens on part-title pages and in chapters;
 - [`examples/`](../examples/war-in-heaven/README.md) — a short story built every way the skill can build it.
 
+On top of upstream v1.3 it also has a forest theme (`theme=forest`, oaks by Ilse Funkhouser) and a
+faster SVG path: ink writes compact SVG itself, about 2× faster and less than half the size, in Lua
+and in the JS port alike.
+
 Upstream's own README is [`README.md`](../README.md); everything there still holds. The rest of this page is in Russian.
 
 ---
@@ -32,7 +36,9 @@ Upstream's own README is [`README.md`](../README.md); everything there still hol
 | [`js/`](../js/README.md) | Порт генератора на JavaScript: страница с садом, заставка главы, концовка, плитка буквицы и скрипты живых страниц ePub. Один файл [`js/dist/florilegium-garden.js`](../js/dist/florilegium-garden.js), около 130 КБ, без зависимостей |
 | [`ebook-build/`](../ebook-build/SKILL.md) | Скилл для Claude: сборка ePub, FB2, MOBI, Markdown и фрагментов из глав в Markdown, проверка готовых файлов, режимы, альфа-сборки, сады, переносимый комплект проекта |
 | [`examples/war-in-heaven/`](../examples/war-in-heaven/README.md) | Рассказ «Война в Раю», собранный тремя способами: спокойно, с садами, с живым садом |
-| всё остальное | florilegium [v1.3](https://github.com/kevinraymond/florilegium/releases/tag/v1.3) как есть |
+| [`florilegium-theme-oak.lua`](../florilegium-theme-oak.lua), [`florilegium-theme-forest.lua`](../florilegium-theme-forest.lua) | Тема `theme=forest`: вместо растения на полях растёт лес из дубов, рядами, дальние меньше и бледнее, с лугом под каждым рядом; на последней странице второй лес под текстом. Дубы взяты из форка [funkhouserw/florilegium](https://github.com/funkhouserw/florilegium) (Ilse Funkhouser, MIT). Демо — [`forest.tex`](../forest.tex) |
+| [`tools/bench/`](../tools/bench/) | Замеры скорости и размера SVG и сравнение страниц как картинок в Chromium |
+| всё остальное | florilegium [v1.3](https://github.com/kevinraymond/florilegium/releases/tag/v1.3), с одной переделкой: SVG теперь пишет сам `florilegium-ink.lua`, а не перевод PDF-операторов. Пути относительные, в целых десятых пункта, краски — CSS-классы. Страница в среднем ~2 МБ вместо ~5 МБ и рисуется примерно вдвое быстрее; рисунок тот же, байты другие (PDF для LuaLaTeX не изменился) |
 
 ## Как это выглядит
 
@@ -127,7 +133,7 @@ python3 ../../ebook-build/scripts/build_book.py --config book.json --all-modes
 
 ## Синхронизация с florilegium
 
-Форк держится рядом с оригиналом: файлы автора не правятся, всё своё лежит в `js/`, `ebook-build/`, `examples/` и в этом `README` (`.github/README.md`, поэтому `README.md` автора остаётся нетронутым).
+Форк держится рядом с оригиналом: всё своё лежит в `js/`, `ebook-build/`, `examples/` и в этом `README` (`.github/README.md`). Файлы автора правлены в двух местах: тема леса (новые модули и строки в `florilegium.lua`, `Makefile`, `README.md`) и SVG-вывод (`florilegium-ink.lua`, `florilegium-svg.lua`, сетка в `florilegium-grow.lua`). При слиянии с новым тегом конфликты ждите там.
 
 Порт сверен с релизом [v1.3](https://github.com/kevinraymond/florilegium/releases/tag/v1.3), и форк стоит на нём. Автор решил не держать вторую реализацию у себя, поэтому порт живёт здесь. Обновляться лучше до следующего тега, а не до любого коммита в `main`: **Sync fork** на странице репозитория или `git merge v1.4`. После этого прогоните сверку порта, она скажет, если автор поменял рисунок:
 
@@ -138,5 +144,5 @@ LUA=lua5.4 node js/test/page_pixels.js
 ## Лицензии и благодарности
 
 - florilegium — © 2026 Kevin Raymond, MIT. Порт на JavaScript и скилл — © 2026 jfoboss, MIT.
-- Математика порта следует алгоритмам fdlibm (© 1993 Sun Microsystems, свободная лицензия с сохранением уведомления).
+- Дубы и лес (`florilegium-theme-oak.lua`) — по коду Ilse Funkhouser из [funkhouserw/florilegium](https://github.com/funkhouserw/florilegium), MIT.
 - Рассказ «Война в Раю» и его обложка — © Юрий, все права защищены; в репозитории как пример сборки.

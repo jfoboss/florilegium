@@ -249,9 +249,9 @@ printing, is the set of controls: every copper word in it can be changed.*
 
 The same Lua can draw a page without TeX. `florilegium-svg.lua` runs the package's own code with a small
 stand-in for the few parts of TeX it touches (the page's lengths, the page number, and the node
-a drawing goes into), takes the PDF drawing commands that `florilegium-ink.lua` writes as it always does,
-and rewrites them as SVG. Nothing in the drawing code changes, so the garden is the one
-LuaLaTeX would draw, not an imitation of it.
+a drawing goes into), and lets `florilegium-ink.lua` write SVG where it would write PDF operators.
+Nothing else in the drawing code changes, so the garden is the one LuaLaTeX would draw, not an
+imitation of it.
 
 ```sh
 texlua florilegium-svg.lua --seed 7 > margin.svg   # page 1 of a document with \def\florilegiumseed{7}
@@ -260,10 +260,16 @@ texlua florilegium-svg.lua --help                  # paper, margins, two-sided p
 make svg SEED=7                        # -> build/svg-7.svg
 ```
 
-Any Lua 5.3 or 5.4 runs it. Lengths are read the way TeX reads them and colors are converted
-the way xcolor converts them, so `--seed 7` with the default margins gives, byte for byte, the
-drawing on page 1 of `florilegium-grow.tex` built with seed 7. The SVG is a whole page with a
-transparent background, which makes it a page background anywhere. In Typst:
+Any Lua 5.3 or 5.4 runs it, and the output is the same bytes under both. Lengths are read the
+way TeX reads them and colors are converted the way xcolor converts them, so `--seed 7` with the
+default margins gives the drawing on page 1 of `florilegium-grow.tex` built with seed 7. The SVG
+is compact: paths in relative commands, in whole tenths of a point, and each paint (color,
+opacity, width) a CSS class scoped to the page, so two gardens inline in one HTML page keep apart.
+A grown page is about 2 MB, less than half of what translating the PDF operators gave, and draws
+in under a second. It is the same picture, not the same bytes: `svg.page{..., pdf = true}` still
+returns LuaLaTeX's own PDF stream and its literal translation, and `tools/bench/backends.lua`
+renders both and compares them. The SVG is a whole page with a transparent background, which
+makes it a page background anywhere. In Typst:
 
 ```typst
 #set page(paper: "a4", margin: (left: 68mm, right: 22mm, top: 32mm, bottom: 30mm),
@@ -309,7 +315,8 @@ on a sheet of that page's shape; with scripts off, a static garden stays in its 
 flora theme without the header, animation or initials, and draws the same garden as
 `florilegium-svg.lua` with the engine's built-in math (the same seed gives the same picture on one
 platform; another engine may differ in the last bit and grow a branch elsewhere). Its checks
-render JS and Lua pages in Chromium and compare them as pictures. See [`js/README.md`](js/README.md).
+render JS and Lua pages in Chromium and compare them as pictures. It writes the same compact SVG
+as `florilegium-svg.lua` and grows a page in about a tenth of a second. See [`js/README.md`](js/README.md).
 
 ## In PostScript
 
@@ -372,6 +379,16 @@ make grow-6                 # growth animation of seed 6 -> build/grow-6.gif + .
 make grow-6 EXPLAIN=1       # the same with the free discs marked -> build/grow-6-explain.*
 make svg SEED=7             # the same page as SVG, without TeX -> build/svg-7.svg
 make playground             # the browser playground at http://localhost:8000/web/
+make forest.pdf             # the forest theme's two demo pages
+```
+
+Measuring a change to the SVG path, without TeX (the picture checks need Node and Playwright):
+
+```sh
+lua5.4 tools/bench/bench.lua build/before   # CPU time and size of 8 fixed pages, written as SVG
+lua5.4 tools/bench/bench.lua build/after    # ... after the change
+node tools/bench/pixcheck.mjs build/before build/after --strict   # the same pictures, to 0.5% of pixels
+lua5.4 tools/bench/backends.lua             # ink's SVG against the translated PDF stream, 10 pages
 ```
 
 No TeX installed? Build the image once and run everything in it:

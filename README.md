@@ -211,6 +211,7 @@ the number of rows and trees, and the haze over the far rows are set through the
 ![one oak in green, 14 by 16 cm, and an autumn forest, 28 by 14 cm](gallery/forest-trees.png)
 
 ```sh
+mkdir -p build/trees                                                  # the tools write here
 lua5.4 tools/trees/oak.lua oak-3 14 16 3 green                        # -> build/trees/oak-3.svg
 SEASON=autumn lua5.4 tools/trees/forest.lua forest-5 28 14 5 green    # -> build/trees/forest-5.svg
 ROWS=2 TREES=4 HAZE=0.6 lua5.4 tools/trees/forest.lua wood 30 12 8 blue

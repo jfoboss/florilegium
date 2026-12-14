@@ -179,7 +179,8 @@ end
 -- longer cut it, and the SVG grows by as much on every side; for a garden set on a
 -- page that does not end where the paper does, an e-book's part-title page say),
 -- id (prefix for the clip ids). Returns the SVG, the page layout g (cm), and a table:
--- streams, the PDF literals the SVG was made from; captions, the text a theme sets in
+-- streams, the literals the SVG was made from (SVG elements; PDF operators with o.pdf, the
+-- path LuaLaTeX takes, translated here, for checking the two against each other); captions, the text a theme sets in
 -- the margin (the math theme's symbols and equations), which needs a TeX typesetter
 -- and is not in the SVG: { x, y (page cm), tex, anchor (TikZ's), size (pt), rotate
 -- (degrees, counterclockwise), color (#rrggbb), opacity }, mirrored as florilegium.lua
@@ -211,9 +212,12 @@ function M.page(o)
   node = { new = function() return {} end, write = function(n) streams[#streams + 1] = n.data end,
     id = function(name) return name end, subtype = function(name) return name end }
   texio = nil
+  local backend
   local ok, res = pcall(function()
     local fl = require("florilegium")
     local ink = require("florilegium-ink")
+    backend = ink.get_backend()
+    ink.set_backend(o.pdf and "pdf" or "svg")     -- svg: ink writes the elements itself
     fl.twoside = o.twoside and true or false
     local ir, ig, ib = html(o.ink or "2456C4")
     local ar, ag, ab = html(o.accent or "B4662F")
@@ -269,6 +273,7 @@ function M.page(o)
     if fl then fl.bleed = nil end
   end
   tex, node, luatexbase, texio = saved.tex, saved.node, saved.luatexbase, saved.texio
+  if backend then require("florilegium-ink").set_backend(backend) end
   if not ok then error(res, 0) end
   local g = res.g
   if o.head == false then streams[#streams] = nil end   -- the head rule is the last literal
@@ -290,7 +295,17 @@ function M.page(o)
     out[#out + 1] = fmt('<rect width="%.2f" height="%.2f" fill="#%s"/>', W, H, h:lower())
   end
   out[#out + 1] = fmt('<g transform="matrix(1 0 0 -1 0 %.2f)" stroke-linecap="round" stroke-linejoin="round">', H)
-  for i, s in ipairs(streams) do M.translate(s, out, id .. i) end
+  for i, s in ipairs(streams) do
+    if o.pdf then M.translate(s, out, id .. i)
+    else                                      -- already SVG: number its clips, close what is open
+      local n = 0
+      s = s:gsub("\1", function() n = n + 1 return fmt("%sc%d", id .. i, (n + 1) // 2) end)
+      local opened = select(2, s:gsub("<g clip%-path", ""))
+      local closed = select(2, s:gsub("</g>", ""))
+      if s ~= "" then out[#out + 1] = s end
+      for _ = 1, opened - closed do out[#out + 1] = "</g>" end
+    end
+  end
   out[#out + 1] = "</g></svg>\n"
   return concat(out, "\n"), g, { streams = streams, captions = res.captions, stats = res.stats }
 end

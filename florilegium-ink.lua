@@ -326,9 +326,91 @@ function M.flood(c, x0, y0, x1, y1)
 end
 
 -- write all layers (in order) as one literal node at the current position
+-- ---------------------------------------------------------------- SVG output
+-- florilegium-svg.lua draws without TeX; there ink writes SVG elements directly instead of PDF
+-- operators that would have to be parsed back (M.set_backend("svg")). Coordinates are the same
+-- page bp, y up (the SVG's root group flips them); each fill or stroke is a <path>, a clip a
+-- <clipPath> and a group that unclip() closes. A clip's id is "\1" here: florilegium-svg.lua
+-- numbers them per literal, as its PDF translation did, so both give the same bytes.
+local svg_mode = false
+local pdf = {}                             -- the PDF versions, to switch back
+local function sv(d) return (d:gsub("(%d)%.0%f[^%d]", "%1")) end     -- "12.0" -> "12"
+local function hex3(c)
+  local function h(v) v = tonumber(fmt("%.3f", v)) return math.max(0, math.min(255, floor(v * 255 + 0.5))) end
+  return fmt("#%02x%02x%02x", h(c[1]), h(c[2]), h(c[3]))
+end
+local function svg_op(op, mult)            -- the opacity as the PDF graphics state rounds it
+  op = floor((op or 1) * 100 + 0.5)
+  if op >= 100 then return nil, mult end
+  return op / 100, mult
+end
+local S = {}
+function S.moveto(x, y) path[#path + 1] = "M" .. P(x, y) end
+function S.lineto(x, y) path[#path + 1] = "L" .. P(x, y) end
+function S.curveto(x1, y1, x2, y2, x3, y3) path[#path + 1] = "C" .. P(x1, y1) .. " " .. P(x2, y2) .. " " .. P(x3, y3) end
+function S.close() path[#path + 1] = "Z" end
+function S.poly(pts, closed)
+  path[#path + 1] = "M" .. P(pts[1][1], pts[1][2])
+  for i = 2, #pts do path[#path + 1] = "L" .. P(pts[i][1], pts[i][2]) end
+  if closed then path[#path + 1] = "Z" end
+end
+function S.smooth(pts, closed, tension)
+  local n = #pts
+  if n < 3 then return S.poly(pts, closed) end
+  local k = (tension or 1) / 6
+  local function at(i)
+    if closed then return pts[(i - 1) % n + 1] end
+    return pts[math.max(1, math.min(n, i))]
+  end
+  path[#path + 1] = "M" .. P(pts[1][1], pts[1][2])
+  local last = closed and n or n - 1
+  for i = 1, last do
+    local p0, p1, p2, p3 = at(i - 1), at(i), at(i + 1), at(i + 2)
+    path[#path + 1] = "C" .. P(p1[1] + (p2[1] - p0[1]) * k, p1[2] + (p2[2] - p0[2]) * k) .. " " ..
+      P(p2[1] - (p3[1] - p1[1]) * k, p2[2] - (p3[2] - p1[2]) * k) .. " " .. P(p2[1], p2[2])
+  end
+  if closed then path[#path + 1] = "Z" end
+end
+function S.circle(x, y, r)
+  local k = 0.5523 * r
+  path[#path + 1] = "M" .. P(x + r, y) .. "C" .. P(x + r, y + k) .. " " .. P(x + k, y + r) .. " " .. P(x, y + r) ..
+    "C" .. P(x - k, y + r) .. " " .. P(x - r, y + k) .. " " .. P(x - r, y) ..
+    "C" .. P(x - r, y - k) .. " " .. P(x - k, y - r) .. " " .. P(x, y - r) ..
+    "C" .. P(x + k, y - r) .. " " .. P(x + r, y - k) .. " " .. P(x + r, y) .. "Z"
+end
+local function svg_take() local s = sv(concat(path)) path = {} return s end
+function S.fill(c, op, mult)
+  local o, m = svg_op(op, mult)
+  put('<path d="' .. svg_take() .. '" fill="' .. hex3(c) .. '"' .. (o and fmt(' fill-opacity="%g"', o) or "")
+    .. (m and ' style="mix-blend-mode:multiply"' or "") .. "/>")
+end
+function S.stroke(c, w, op, mult, dash)
+  local o, m = svg_op(op, mult)
+  local da
+  if dash then                             -- "[2 2] 0" -> "2 2"
+    local a = {}
+    for v in dash:match("%[(.-)%]"):gmatch("%S+") do a[#a + 1] = (v:gsub("%.0$", "")) end
+    if #a > 0 then da = concat(a, " ") end
+  end
+  put('<path d="' .. svg_take() .. '"' .. fmt(' fill="none" stroke="%s" stroke-width="%s"', hex3(c), (fmt("%.2f", w):gsub("%.0$", "")))
+    .. (da and fmt(' stroke-dasharray="%s"', da) or "") .. (o and fmt(' stroke-opacity="%g"', o) or "")
+    .. (m and ' style="mix-blend-mode:multiply"' or "") .. "/>")
+end
+function S.clip() put('<clipPath id="\1"><path d="' .. svg_take() .. '"/></clipPath><g clip-path="url(#\1)">') end
+function S.unclip() put("</g>") end
+local NAMES = { "moveto", "lineto", "curveto", "close", "poly", "smooth", "circle", "fill", "stroke", "clip", "unclip" }
+-- "svg" or "pdf" (the default, for LuaLaTeX)
+function M.set_backend(name)
+  if #pdf == 0 then for i, k in ipairs(NAMES) do pdf[i] = M[k] end end
+  svg_mode = name == "svg"
+  for i, k in ipairs(NAMES) do M[k] = svg_mode and S[k] or pdf[i] end
+  path = {}
+end
+function M.get_backend() return svg_mode and "svg" or "pdf" end
+
 local function literal(parts)
   if #parts == 0 then return 0 end
-  local s = "q 1 J 1 j\n" .. concat(parts, "\n") .. "\nQ"
+  local s = svg_mode and concat(parts, "\n") or "q 1 J 1 j\n" .. concat(parts, "\n") .. "\nQ"
   local n = node.new("whatsit", "pdf_literal")
   n.mode = 0
   n.data = s
@@ -418,6 +500,13 @@ function M.taper(x0, y0, x1, y1, x2, y2, x3, y3, w0, w1)
   local n2x, n2y = nrm(x3 - x1, y3 - y1)
   local n3x, n3y = nrm(x3 - x2, y3 - y2)
   local h0, h1, h2, h3 = w0 / 2, (2 * w0 + w1) / 6, (w0 + 2 * w1) / 6, w1 / 2
+  if svg_mode then
+    path[#path + 1] = "M" .. P(x0 + n0x * h0, y0 + n0y * h0) .. "C" ..
+      P(x1 + n1x * h1, y1 + n1y * h1) .. " " .. P(x2 + n2x * h2, y2 + n2y * h2) .. " " .. P(x3 + n3x * h3, y3 + n3y * h3) .. "L" ..
+      P(x3 - n3x * h3, y3 - n3y * h3) .. "C" ..
+      P(x2 - n2x * h2, y2 - n2y * h2) .. " " .. P(x1 - n1x * h1, y1 - n1y * h1) .. " " .. P(x0 - n0x * h0, y0 - n0y * h0) .. "Z"
+    return
+  end
   path[#path + 1] = P(x0 + n0x * h0, y0 + n0y * h0) .. " m " ..
     P(x1 + n1x * h1, y1 + n1y * h1) .. " " .. P(x2 + n2x * h2, y2 + n2y * h2) .. " " .. P(x3 + n3x * h3, y3 + n3y * h3) .. " c " ..
     P(x3 - n3x * h3, y3 - n3y * h3) .. " l " ..

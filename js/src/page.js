@@ -5,7 +5,7 @@
 "use strict";
 const ink = require("./ink.js");
 const grow = require("./grow.js");
-const { fixed } = require("./fmt.js");
+const fixed = ink.fixed;
 
 const floor = Math.floor;
 const idiv = (a, b) => floor(a / b);          // Lua integer // for non-negatives
@@ -61,81 +61,15 @@ function html(h) {
   return [xcolor(parseInt(h.slice(0, 2), 16)), xcolor(parseInt(h.slice(2, 4), 16)), xcolor(parseInt(h.slice(4, 6), 16))];
 }
 
-// ---------------------------------------------------------------- PDF -> SVG
-function hex(r, g, b) {
-  const c = (v) => Math.max(0, Math.min(255, floor(Number(v) * 255 + 0.5)));
-  return "#" + [c(r), c(g), c(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
-}
-const num = (t) => t.replace(/\.0$/, "");
-const fmtg = (x) => String(Number(x.toPrecision(6)));   // %g for fractions 0..1
-
-function translate(stream, out, id) {
-  let st = { fill: "#000000", stroke: "#000000", w: "1", op: 1, mult: false };
-  const stack = [];
-  let open = 0, args = [], d = [], arr = null, nclip = 0, clip = false;
-  const paint = (stroke) => {
-    const a = ['<path d="', d.join(""), '"'];
-    if (stroke) {
-      a.push(' fill="none" stroke="' + st.stroke + '" stroke-width="' + st.w + '"');
-      if (st.dash) a.push(' stroke-dasharray="' + st.dash + '"');
-      if (st.op < 1) a.push(' stroke-opacity="' + fmtg(st.op) + '"');
-    } else {
-      a.push(' fill="' + st.fill + '"');
-      if (st.op < 1) a.push(' fill-opacity="' + fmtg(st.op) + '"');
-    }
-    if (st.mult) a.push(' style="mix-blend-mode:multiply"');
-    a.push("/>");
-    out.push(a.join(""));
-  };
-  const toks = stream.split(/\s+/);
-  for (const t of toks) {
-    if (t === "") continue;
-    const c = t.charCodeAt(0);
-    if (arr) {
-      const closed = t.endsWith("]"); const v = closed ? t.slice(0, -1) : t;
-      if (v !== "") arr.push(num(v));
-      if (closed) { args.push(arr); arr = null; }
-    } else if (c === 91) {
-      arr = [];
-      const r = t.slice(1); const closed = r.endsWith("]"); const v = closed ? r.slice(0, -1) : r;
-      if (v !== "") arr.push(num(v));
-      if (closed) { args.push(arr); arr = null; }
-    } else if ((c >= 48 && c <= 57) || c === 45 || c === 46 || c === 47) {
-      args.push(t);
-    } else {
-      const n = args.length;
-      if (t === "m" || t === "l") d.push((t === "m" ? "M" : "L") + num(args[n - 2]) + " " + num(args[n - 1]));
-      else if (t === "c") d.push("C" + num(args[n - 6]) + " " + num(args[n - 5]) + " " + num(args[n - 4]) + " " +
-        num(args[n - 3]) + " " + num(args[n - 2]) + " " + num(args[n - 1]));
-      else if (t === "h") d.push("Z");
-      else if (t === "f") { paint(false); d = []; }
-      else if (t === "S") { paint(true); d = []; }
-      else if (t === "W") clip = true;
-      else if (t === "n") {
-        if (clip) {
-          nclip++;
-          const cid = id + "c" + nclip;
-          out.push('<clipPath id="' + cid + '"><path d="' + d.join("") + '"/></clipPath><g clip-path="url(#' + cid + ')">');
-          open++; clip = false;
-        }
-        d = [];
-      } else if (t === "q") { stack.push({ st: Object.assign({}, st), open }); open = 0; }
-      else if (t === "Q") { for (let k = 0; k < open; k++) out.push("</g>"); const s = stack.pop(); st = s.st; open = s.open; }
-      else if (t === "rg") st.fill = hex(args[n - 3], args[n - 2], args[n - 1]);
-      else if (t === "RG") st.stroke = hex(args[n - 3], args[n - 2], args[n - 1]);
-      else if (t === "w") st.w = num(args[n - 1]);
-      else if (t === "d") { const a = args[n - 2]; st.dash = (Array.isArray(a) && a.length > 0) ? a.join(" ") : undefined; }
-      else if (t === "gs") {
-        const m = /^\/flo([am])(\d+)$/.exec(args[n - 1]);
-        if (!m) throw new Error("florilegium: unknown graphics state " + args[n - 1]);
-        st.op = Number(m[2]) / 100; st.mult = m[1] === "m";
-      } else if (t === "J" || t === "j") { /* always round */ }
-      else throw new Error("florilegium: cannot translate the PDF operator '" + t + "'");
-      args = [];
-    }
-  }
-  for (let k = 0; k < open; k++) out.push("</g>");
-  return out;
+// ---------------------------------------------------------------- streams -> SVG
+// ink writes SVG elements; number each stream's clips (two "\1" per clip) and close the groups
+// it left open, as florilegium-svg.lua does
+function stream(s, out, id) {
+  let n = 0;
+  s = s.replace(/\x01/g, () => { n++; return id + "c" + ((n + 1) >> 1); });
+  const opened = (s.match(/<g clip-path/g) || []).length, closed = (s.match(/<\/g>/g) || []).length;
+  if (s !== "") out.push(s);
+  for (let k = opened; k > closed; k--) out.push("</g>");
 }
 
 // ---------------------------------------------------------------- layout (florilegium.geometry)
@@ -236,9 +170,9 @@ function page(o) {
     out.push('<rect width="' + fixed(W, 2) + '" height="' + fixed(H, 2) + '" fill="#' + h.toLowerCase() + '"/>');
   }
   out.push('<g transform="matrix(1 0 0 -1 0 ' + fixed(H, 2) + ')" stroke-linecap="round" stroke-linejoin="round">');
-  streams.forEach((s, i) => translate(s, out, id + (i + 1)));
+  streams.forEach((s, i) => stream(s, out, id + (i + 1)));
   out.push("</g></svg>\n");
   return { svg: out.join("\n"), g, stats };
 }
 
-module.exports = { page, sp, xcolor, html, translate, geometry };
+module.exports = { page, sp, xcolor, html, stream, geometry };

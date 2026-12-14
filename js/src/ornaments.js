@@ -9,10 +9,9 @@
 const ink = require("./ink.js");
 const F = require("./flora.js");
 const page = require("./page.js");
-const D = require("./detmath.js");
-const { fixed } = require("./fmt.js");
+const fixed = ink.fixed;
 
-const { sin, cos, pow } = D;
+const { sin, cos, pow } = Math;
 const pi = Math.PI, rad = pi / 180;
 const lerp = (a, b, t) => a + (b - a) * t;
 const tone = ink.tone;
@@ -39,7 +38,7 @@ function sheet(w, h, id, fn, o) {
   const out = ['<svg xmlns="http://www.w3.org/2000/svg" width="' + fixed(w * 10, 2) + 'mm" height="' + fixed(h * 10, 2) +
     'mm" viewBox="0 0 ' + fixed(W, 2) + " " + fixed(H, 2) + '">',
     '<g transform="matrix(1 0 0 -1 0 ' + fixed(H, 2) + ')" stroke-linecap="round" stroke-linejoin="round">'];
-  streams.forEach((s, i) => page.translate(s, out, id + (i + 1)));
+  streams.forEach((s, i) => page.stream(s, out, id + (i + 1)));
   out.push("</g></svg>\n");
   return out.join("\n");
 }
@@ -119,7 +118,7 @@ function vignette(o) {
         const i = Math.floor(f * 40);
         const p = pts[i], q = pts[i + 1];
         const up = (k % 2 === 1) ? 1 : -1;
-        const a = D.atan2(q[1] - p[1], q[0] - p[0]) / rad + side * up * r.range(35, 55);
+        const a = Math.atan2(q[1] - p[1], q[0] - p[0]) / rad + side * up * r.range(35, 55);
         const ls = lerp(0.55, 0.32, f) * r.range(0.9, 1.1);
         ink.push(); ink.translate(p[0], p[1]); ink.rotate(a - 90); ink.scale(ls);
         F.leaflet(r.fork(), { bend: -side * up * 0.2 });
@@ -138,7 +137,7 @@ function vignette(o) {
       }
       // a bud at the end
       const e = pts[pts.length - 1], d = pts[pts.length - 3];
-      const ae = D.atan2(e[1] - d[1], e[0] - d[0]) / rad;
+      const ae = Math.atan2(e[1] - d[1], e[0] - d[0]) / rad;
       ink.push(); ink.translate(e[0], e[1]); ink.rotate(ae - 90); F.bud(r.fork(), 0.42); ink.pop();
     }
     ink.layer(5);
@@ -187,13 +186,13 @@ function tile(o) {
       const i = Math.min(pts.length - 2, Math.floor(f * (pts.length - 1)));
       const p = pts[i], q = pts[i + 1];
       const side = -1;
-      const a = D.atan2(q[1] - p[1], q[0] - p[0]) / rad + side * rng.range(35, 55);
+      const a = Math.atan2(q[1] - p[1], q[0] - p[0]) / rad + side * rng.range(35, 55);
       const L = S * rng.range(0.1, 0.13) * (k % 2 === 0 ? 0.8 : 1);
       ink.push(); ink.translate(p[0], p[1]); ink.rotate(a - 90); ink.scale(L); F.leaflet(rng.fork(), { bend: -side * 0.2 }); ink.pop();
     }
     // a leaf at the vine's end, in the upper right corner
     const e = pts[pts.length - 1], d = pts[pts.length - 3];
-    ink.push(); ink.translate(e[0], e[1]); ink.rotate(D.atan2(e[1] - d[1], e[0] - d[0]) / rad - 90 + 25);
+    ink.push(); ink.translate(e[0], e[1]); ink.rotate(Math.atan2(e[1] - d[1], e[0] - d[0]) / rad - 90 + 25);
     ink.scale(0.15 * S); F.leaf(rng.fork(), { w: 0.28, depth: 0 }); ink.pop();
     // flowers: in the upper left corner and at the lower left; florets on hairlines
     ink.layer(5);

@@ -1,19 +1,19 @@
 // ink.js — a port of florilegium-ink.lua (florilegium, Kevin Raymond, MIT): the drawing core.
 // Copyright (c) 2026 Kevin Raymond; JavaScript port (c) 2026 jfoboss. MIT License: see LICENSE.
-// Geometry is computed here; the output is PDF operators as strings, as in Lua,
-// bit for bit (cross-checked by test/ink_cross.js and the whole-page cross-check).
+// Geometry is computed here; the output is SVG elements as strings, as Lua's SVG backend
+// writes them (test/ink_cross.js compares them; the built-in math may differ from Lua's in the last bit).
 // Points are [x, y] arrays; point lists are plain 0-indexed arrays.
 "use strict";
-const D = require("./detmath.js");
-const { fixed } = require("./fmt.js");
-
-const { sin, cos, pow } = D;
+const { sin, cos, pow } = Math;
 const sqrt = Math.sqrt, floor = Math.floor, abs = Math.abs;
 const pi = Math.PI;
 const rad = pi / 180;
 const CM = 72 / 2.54;
 const M = {};
 M.CM = CM;
+// "%.Nf" as Lua prints it, "-0.0" for minus zero included (exact ties may round the other way)
+const fixed = (x, n) => (x === 0 && 1 / x < 0 ? "-" : "") + x.toFixed(n);
+M.fixed = fixed;
 
 // ---------------------------------------------------------------- random
 // mulberry32: the step runs in JS 32-bit arithmetic (Math.imul, >>> 0),
@@ -33,7 +33,7 @@ function rng(seed) {
   r.int = (a, b) => a + floor((b - a + 1) * r.u());
   r.chance = (p) => r.u() < p;
   r.pick = (t) => t[floor(t.length * r.u())];          // Lua: t[1 + floor(#t * u)]
-  r.normal = () => { const u1 = Math.max(r.u(), 1e-12); return sqrt(-2 * D.log(u1)) * cos(2 * pi * r.u()); };
+  r.normal = () => { const u1 = Math.max(r.u(), 1e-12); return sqrt(-2 * Math.log(u1)) * cos(2 * pi * r.u()); };
   r.fork = () => rng(floor(r.u() * 4294967295));
   r.save = () => s;
   r.load = (v) => { s = v; };
@@ -75,7 +75,7 @@ function rgb_to_oklch(r, g, b) {
   const L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
   const A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
   const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
-  return [L, sqrt(A * A + B * B), D.atan2(B, A) / rad];
+  return [L, sqrt(A * A + B * B), Math.atan2(B, A) / rad];
 }
 function oklch_to_rgb(L, C, h) {
   const A = C * cos(h * rad), B = C * sin(h * rad);
@@ -200,61 +200,76 @@ M.layer = (n) => { const old = cur; cur = n; return old; };
 M.tag = (t) => { const old = tag; tag = t; return old; };
 M.record = (on) => { recording = on; tag = null; };
 
-function gs(op, mult) {
-  op = floor(op * 100 + 0.5);
-  if (op >= 100 && !mult) return null;
-  return `flo${mult ? "m" : "a"}${op}`;
-}
+// SVG output, as florilegium-ink.lua's SVG backend writes it (florilegium-svg.lua): coordinates
+// in page bp, y up (the SVG's root group flips them); each fill or stroke is a <path>, a clip a
+// <clipPath> and a group that unclip() closes. A clip's id is "\x01" here; page.js numbers them.
+const sv = (d) => d.replace(/(\d)\.0(?!\d)/g, "$1");     // "12.0" -> "12"
+const hex3 = (c) => {
+  let r = "#";
+  for (let j = 0; j < 3; j++) {
+    const v = Math.max(0, Math.min(255, floor(Number(fixed(c[j], 3)) * 255 + 0.5)));
+    r += (v < 16 ? "0" : "") + v.toString(16);
+  }
+  return r;
+};
+// the opacity as the PDF graphics state rounds it: undefined for opaque
+const opac = (op) => { op = floor((op === undefined || op === null ? 1 : op) * 100 + 0.5); return op >= 100 ? undefined : op / 100; };
+const fmtg = (x) => String(Number(x.toPrecision(6)));     // %g for fractions 0..1
 
 function P(x, y) {
   return fixed(T[0] * x + T[2] * y + T[4], 1) + " " + fixed(T[1] * x + T[3] * y + T[5], 1);
 }
 let path = [];
-M.moveto = (x, y) => { path.push(P(x, y) + " m"); };
-M.lineto = (x, y) => { path.push(P(x, y) + " l"); };
-M.curveto = (x1, y1, x2, y2, x3, y3) => { path.push(P(x1, y1) + " " + P(x2, y2) + " " + P(x3, y3) + " c"); };
-M.close = () => { path.push("h"); };
+M.moveto = (x, y) => { path.push("M" + P(x, y)); };
+M.lineto = (x, y) => { path.push("L" + P(x, y)); };
+M.curveto = (x1, y1, x2, y2, x3, y3) => { path.push("C" + P(x1, y1) + " " + P(x2, y2) + " " + P(x3, y3)); };
+M.close = () => { path.push("Z"); };
 M.poly = function (pts, closed) {
-  path.push(P(pts[0][0], pts[0][1]) + " m");
-  for (let i = 1; i < pts.length; i++) path.push(P(pts[i][0], pts[i][1]) + " l");
-  if (closed) path.push("h");
+  path.push("M" + P(pts[0][0], pts[0][1]));
+  for (let i = 1; i < pts.length; i++) path.push("L" + P(pts[i][0], pts[i][1]));
+  if (closed) path.push("Z");
 };
 M.smooth = function (pts, closed, tension) {
   const n = pts.length;
   if (n < 3) return M.poly(pts, closed);
   const k = (tension === undefined || tension === null ? 1 : tension) / 6;
   const at = (i) => closed ? pts[(((i - 1) % n) + n) % n] : pts[Math.max(1, Math.min(n, i)) - 1];   // i is a Lua index
-  path.push(P(pts[0][0], pts[0][1]) + " m");
+  path.push("M" + P(pts[0][0], pts[0][1]));
   const last = closed ? n : n - 1;
   for (let i = 1; i <= last; i++) {
     const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
-    path.push(P(p1[0] + (p2[0] - p0[0]) * k, p1[1] + (p2[1] - p0[1]) * k) + " " +
-      P(p2[0] - (p3[0] - p1[0]) * k, p2[1] - (p3[1] - p1[1]) * k) + " " + P(p2[0], p2[1]) + " c");
+    path.push("C" + P(p1[0] + (p2[0] - p0[0]) * k, p1[1] + (p2[1] - p0[1]) * k) + " " +
+      P(p2[0] - (p3[0] - p1[0]) * k, p2[1] - (p3[1] - p1[1]) * k) + " " + P(p2[0], p2[1]));
   }
-  if (closed) path.push("h");
+  if (closed) path.push("Z");
 };
 M.circle = function (x, y, r) {
   const k = 0.5523 * r;
-  path.push(P(x + r, y) + " m " + P(x + r, y + k) + " " + P(x + k, y + r) + " " + P(x, y + r) + " c " +
-    P(x - k, y + r) + " " + P(x - r, y + k) + " " + P(x - r, y) + " c " +
-    P(x - r, y - k) + " " + P(x - k, y - r) + " " + P(x, y - r) + " c " +
-    P(x + k, y - r) + " " + P(x + r, y - k) + " " + P(x + r, y) + " c h");
+  path.push("M" + P(x + r, y) + "C" + P(x + r, y + k) + " " + P(x + k, y + r) + " " + P(x, y + r) +
+    "C" + P(x - k, y + r) + " " + P(x - r, y + k) + " " + P(x - r, y) +
+    "C" + P(x - r, y - k) + " " + P(x - k, y - r) + " " + P(x, y - r) +
+    "C" + P(x + k, y - r) + " " + P(x + r, y - k) + " " + P(x + r, y) + "Z");
 };
-function take() { const s = path.join(" "); path = []; return s; }
-const rgbop = (c, stroke) => `${fixed(c[0], 3)} ${fixed(c[1], 3)} ${fixed(c[2], 3)} ${stroke ? "RG" : "rg"}`;
+function take() { const s = sv(path.join("")); path = []; return s; }
 
 M.fill = function (c, op, mult) {
-  const g = gs(op === undefined || op === null ? 1 : op, mult);
-  if (g) put("q /" + g + " gs " + rgbop(c) + " " + take() + " f Q");
-  else put(rgbop(c) + " " + take() + " f");
+  const o = opac(op);
+  put('<path d="' + take() + '" fill="' + hex3(c) + '"' + (o !== undefined ? ' fill-opacity="' + fmtg(o) + '"' : "") +
+    (mult ? ' style="mix-blend-mode:multiply"' : "") + "/>");
 };
 M.stroke = function (c, w, op, mult, dash) {
-  const g = gs(op === undefined || op === null ? 1 : op, mult);
-  const s = rgbop(c, true) + " " + fixed(w, 2) + " w " + (dash ? dash + " d " : "") + take() + " S";
-  if (g) put("q /" + g + " gs " + s + " Q"); else put("q " + s + " Q");
+  const o = opac(op);
+  let da;
+  if (dash) {                                  // "[2 2] 0" -> "2 2"
+    const a = /\[(.*?)\]/.exec(dash)[1].split(/\s+/).filter((v) => v !== "").map((v) => v.replace(/\.0$/, ""));
+    if (a.length > 0) da = a.join(" ");
+  }
+  put('<path d="' + take() + '" fill="none" stroke="' + hex3(c) + '" stroke-width="' + fixed(w, 2).replace(/\.0$/, "") + '"' +
+    (da ? ' stroke-dasharray="' + da + '"' : "") + (o !== undefined ? ' stroke-opacity="' + fmtg(o) + '"' : "") +
+    (mult ? ' style="mix-blend-mode:multiply"' : "") + "/>");
 };
-M.clip = () => { put("q " + take() + " W n"); };
-M.unclip = () => { put("Q"); };
+M.clip = () => { put('<clipPath id="\x01"><path d="' + take() + '"/></clipPath><g clip-path="url(#\x01)">'); };
+M.unclip = () => { put("</g>"); };
 M.discard = () => { path = []; };
 M.flood = function (c, x0, y0, x1, y1) {
   M.poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], true);
@@ -266,7 +281,7 @@ let sink = null;
 M.set_sink = (fn) => { sink = fn; };
 function literal(parts) {
   if (parts.length === 0) return 0;
-  const s = "q 1 J 1 j\n" + parts.join("\n") + "\nQ";
+  const s = parts.join("\n");
   if (sink) sink(s);
   return s.length;
 }
@@ -345,10 +360,10 @@ M.taper = function (x0, y0, x1, y1, x2, y2, x3, y3, w0, w1) {
   const [n2x, n2y] = nrm(x3 - x1, y3 - y1);
   const [n3x, n3y] = nrm(x3 - x2, y3 - y2);
   const h0 = w0 / 2, h1 = (2 * w0 + w1) / 6, h2 = (w0 + 2 * w1) / 6, h3 = w1 / 2;
-  path.push(P(x0 + n0x * h0, y0 + n0y * h0) + " m " +
-    P(x1 + n1x * h1, y1 + n1y * h1) + " " + P(x2 + n2x * h2, y2 + n2y * h2) + " " + P(x3 + n3x * h3, y3 + n3y * h3) + " c " +
-    P(x3 - n3x * h3, y3 - n3y * h3) + " l " +
-    P(x2 - n2x * h2, y2 - n2y * h2) + " " + P(x1 - n1x * h1, y1 - n1y * h1) + " " + P(x0 - n0x * h0, y0 - n0y * h0) + " c h");
+  path.push("M" + P(x0 + n0x * h0, y0 + n0y * h0) + "C" +
+    P(x1 + n1x * h1, y1 + n1y * h1) + " " + P(x2 + n2x * h2, y2 + n2y * h2) + " " + P(x3 + n3x * h3, y3 + n3y * h3) + "L" +
+    P(x3 - n3x * h3, y3 - n3y * h3) + "C" +
+    P(x2 - n2x * h2, y2 - n2y * h2) + " " + P(x1 - n1x * h1, y1 - n1y * h1) + " " + P(x0 - n0x * h0, y0 - n0y * h0) + "Z");
 };
 
 M.catmull = function (pts, per) {

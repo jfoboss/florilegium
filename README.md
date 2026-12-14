@@ -249,9 +249,9 @@ printing, is the set of controls: every copper word in it can be changed.*
 
 The same Lua can draw a page without TeX. `florilegium-svg.lua` runs the package's own code with a small
 stand-in for the few parts of TeX it touches (the page's lengths, the page number, and the node
-a drawing goes into), takes the PDF drawing commands that `florilegium-ink.lua` writes as it always does,
-and rewrites them as SVG. Nothing in the drawing code changes, so the garden is the one
-LuaLaTeX would draw, not an imitation of it.
+a drawing goes into), and lets `florilegium-ink.lua` write SVG where it would write PDF operators.
+Nothing else in the drawing code changes, so the garden is the one LuaLaTeX would draw, not an
+imitation of it.
 
 ```sh
 texlua florilegium-svg.lua --seed 7 > margin.svg   # page 1 of a document with \def\florilegiumseed{7}
@@ -260,10 +260,16 @@ texlua florilegium-svg.lua --help                  # paper, margins, two-sided p
 make svg SEED=7                        # -> build/svg-7.svg
 ```
 
-Any Lua 5.3 or 5.4 runs it. Lengths are read the way TeX reads them and colors are converted
-the way xcolor converts them, so `--seed 7` with the default margins gives, byte for byte, the
-drawing on page 1 of `florilegium-grow.tex` built with seed 7. The SVG is a whole page with a
-transparent background, which makes it a page background anywhere. In Typst:
+Any Lua 5.3 or 5.4 runs it, and the output is the same bytes under both. Lengths are read the
+way TeX reads them and colors are converted the way xcolor converts them, so `--seed 7` with the
+default margins gives the drawing on page 1 of `florilegium-grow.tex` built with seed 7. The SVG
+is compact: paths in relative commands, in whole tenths of a point, and each paint (color,
+opacity, width) a CSS class scoped to the page, so two gardens inline in one HTML page keep apart.
+A grown page is about 2 MB, less than half of what translating the PDF operators gave, and draws
+in under a second. It is the same picture, not the same bytes: `svg.page{..., pdf = true}` still
+returns LuaLaTeX's own PDF stream and its literal translation, and `tools/bench/backends.lua`
+renders both and compares them. The SVG is a whole page with a transparent background, which
+makes it a page background anywhere. In Typst:
 
 ```typst
 #set page(paper: "a4", margin: (left: 68mm, right: 22mm, top: 32mm, bottom: 30mm),
@@ -303,13 +309,14 @@ DW Pica, and Latin Modern renamed as its license asks), so nothing is fetched fr
 
 `js/` is a hand port of the grown margin to plain JavaScript, made to put the garden on the
 part-title pages of an ePub: an e-reader can't load the playground's WebAssembly Lua, but it can
-run one small script. `js/dist/florilegium-garden.js` (~120 KB, no dependencies) holds the engine
+run one small script. `js/dist/florilegium-garden.js` (~130 KB, no dependencies) holds the engine
 and a part-title script that measures the reader's page and regrows the garden, with the same seed,
 on a sheet of that page's shape; with scripts off, a static garden stays in its place. It covers the
-flora theme without the header, animation or initials, and writes the same SVG as `florilegium-svg.lua`, byte
-for byte: its cross-checks rebuild the reference from the repo's Lua and compare 96 pages (formats,
-mirror, seasons, density, inks). Its trig, log, exp and pow are computed from `+ - * /` after fdlibm,
-in JS and in Lua alike, since browsers and glibc differ in the last bit. See [`js/README.md`](js/README.md).
+flora theme without the header, animation or initials, and draws the same garden as
+`florilegium-svg.lua` with the engine's built-in math (the same seed gives the same picture on one
+platform; another engine may differ in the last bit and grow a branch elsewhere). Its checks
+render JS and Lua pages in Chromium and compare them as pictures. It writes the same compact SVG
+as `florilegium-svg.lua` and grows a page in about a tenth of a second. See [`js/README.md`](js/README.md).
 
 ## In PostScript
 
@@ -372,6 +379,16 @@ make grow-6                 # growth animation of seed 6 -> build/grow-6.gif + .
 make grow-6 EXPLAIN=1       # the same with the free discs marked -> build/grow-6-explain.*
 make svg SEED=7             # the same page as SVG, without TeX -> build/svg-7.svg
 make playground             # the browser playground at http://localhost:8000/web/
+make forest.pdf             # the forest theme's two demo pages
+```
+
+Measuring a change to the SVG path, without TeX (the picture checks need Node and Playwright):
+
+```sh
+lua5.4 tools/bench/bench.lua build/before   # CPU time and size of 8 fixed pages, written as SVG
+lua5.4 tools/bench/bench.lua build/after    # ... after the change
+node tools/bench/pixcheck.mjs build/before build/after --strict   # the same pictures, to 0.5% of pixels
+lua5.4 tools/bench/backends.lua             # ink's SVG against the translated PDF stream, 10 pages
 ```
 
 No TeX installed? Build the image once and run everything in it:
@@ -493,8 +510,6 @@ yet done.
   (GUST e-foundry, GUST Font License); see `web/fonts/README.md`. Its color-blindness views use
   the model of Machado, Oliveira & Fernandes, *A Physiologically-based Model for Simulation of
   Color Vision Deficiency* (IEEE TVCG, 2009).
-- The JavaScript port's math (`js/src/detmath.js`) follows the algorithms of fdlibm
-  (Sun Microsystems, 1993).
 - The oaks (`florilegium-theme-oak.lua`) come from Ilse Funkhouser's fork
   ([funkhouserw/florilegium](https://github.com/funkhouserw/florilegium), branch `cattree`). They
   grow by space colonization, after Runions, Lane & Prusinkiewicz, *Modeling Trees with a Space

@@ -163,8 +163,20 @@ whatever space the page leaves, like the garden; `density` sets how much there i
 
 <img src="gallery/math.png" alt="a page with the math theme" width="500">
 
+**`theme=forest`** is a wood instead of a plant (`florilegium-theme-forest.lua`, the trees from
+`florilegium-theme-oak.lua`). Each tree is an old oak grown by space colonization: attraction
+points fill the room its crown may take and the nearest buds grow toward them; limbs are as thick
+as the pipe model makes them, the bark is plates split apart by growth, and the foliage is built in
+masses (pale behind the limbs, dark among them, bright in front) with real leaves at their edges.
+Three rows of them stand in the margin, the far ones higher on the page, smaller and paler, a
+meadow under each row like a mist; on the last page a lower forest grows under the text. The
+crowns keep out of the text and the header. `aging` brings spring and autumn (falling leaves,
+pumpkins, bats), `density` thins the rows. A forest page is heavy, three to five times a flora page.
+
+![a page and a last page with the forest theme](gallery/forest.png)
+
 ```latex
-\usepackage[grown,theme=geometric]{florilegium}   % or theme=math; the whole document
+\usepackage[grown,theme=geometric]{florilegium}   % or theme=math, theme=forest; the whole document
 \florilegiumtheme{math}                            % or from the page this stands on
 ```
 
@@ -483,6 +495,11 @@ yet done.
   Color Vision Deficiency* (IEEE TVCG, 2009).
 - The JavaScript port's math (`js/src/detmath.js`) follows the algorithms of fdlibm
   (Sun Microsystems, 1993).
+- The oaks (`florilegium-theme-oak.lua`) come from Ilse Funkhouser's fork
+  ([funkhouserw/florilegium](https://github.com/funkhouserw/florilegium), branch `cattree`). They
+  grow by space colonization, after Runions, Lane & Prusinkiewicz, *Modeling Trees with a Space
+  Colonization Algorithm* (Eurographics Workshop on Natural Phenomena, 2007), with limb widths
+  from the pipe model.
 - The math theme's figures keep the names of the people they come from: Maurer's roses, Vogel's
   model of the sunflower, Temple Fay's butterfly curve, the Petersen graph, Koch's snowflake,
   Hilbert's curve, Lissajous figures, the gasket of Apollonius.

@@ -148,6 +148,9 @@ function M.set_ink(r, g, b)
   build_ramp()
 end
 M.set_ink(0x24 / 255, 0x56 / 255, 0xC4 / 255)
+-- the current ramp, to come back to after painting in another hue (theme-oak: bark, then leaves)
+function M.get_ramp() local r = {} for i = 0, 100 do r[i] = ramp[i] end return r end
+function M.use_ramp(r) ramp = r end
 
 local accent = { 0.71, 0.40, 0.18 }
 function M.set_accent(r, g, b) accent = { r, g, b } end
@@ -191,6 +194,7 @@ function M.get_lift() return lift end
 -- paint everything paler: tone t -> t + (1-t)*v, accents mixed toward white as much.
 -- Only the color: the level of detail still follows the ghost's lift alone.
 function M.set_pale(v) local old = pale pale = v return old end
+function M.get_pale() return pale end
 
 -- ---------------------------------------------------------------- transforms
 -- an affine map {a,b,c,d,e,f}: x' = a x + c y + e,  y' = b x + d y + f

@@ -2,7 +2,7 @@ LUALATEX = $(RUN) lualatex -interaction=nonstopmode -halt-on-error
 SEEDS   ?= 1 2 3 4 5 6
 # RUN=tools/in-docker builds inside the florilegium-tex image (see tools/Dockerfile)
 RUN     ?=
-LUA      = florilegium-ink.lua florilegium-flora.lua florilegium.lua florilegium-initial.lua florilegium-figures.lua florilegium-theme-geometric.lua florilegium-theme-math.lua
+LUA      = florilegium-ink.lua florilegium-flora.lua florilegium.lua florilegium-initial.lua florilegium-figures.lua florilegium-theme-geometric.lua florilegium-theme-math.lua florilegium-theme-oak.lua florilegium-theme-forest.lua
 GS      ?= gs
 SEED    ?= 7
 
@@ -32,6 +32,10 @@ specimen.pdf: specimen.tex florilegium.sty $(LUA)
 	$(LUALATEX) specimen.tex
 specimen-geometric.pdf: specimen-geometric.tex florilegium.sty $(LUA)
 	$(LUALATEX) specimen-geometric.tex
+
+# the forest theme: rows of oaks in the margin and under the text on the last page
+forest.pdf: forest.tex florilegium.sty florilegium-grow.lua $(LUA)
+	$(LUALATEX) forest.tex
 
 # \florilegiumornament: single primitives in the text (issue #4)
 ornaments.pdf: ornaments.tex florilegium.sty $(LUA)

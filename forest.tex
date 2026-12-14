@@ -1,0 +1,48 @@
+%% forest.tex -- the forest theme: rows of old oaks in the margin, and under the text on the last
+%% page. LuaLaTeX, one pass:
+%%   lualatex forest.tex
+%% The trees are drawn by florilegium-theme-oak.lua, set in the margin by florilegium-theme-forest.lua.
+\documentclass[11pt,a4paper]{article}
+\renewcommand\rmdefault{cmr}\renewcommand\sfdefault{cmss}\renewcommand\ttdefault{cmtt}
+\usepackage[T1]{fontenc}
+\usepackage[a4paper,left=68mm,right=22mm,top=32mm,bottom=30mm,headsep=8mm]{geometry}
+\usepackage{fancyhdr}
+\usepackage[grown,theme=forest]{florilegium}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[R]{\small\textsc{A forest in the margin}}
+\fancyfoot[R]{\small\thepage}
+\renewcommand\headrulewidth{0pt}
+
+\begin{document}
+\section*{A forest in the margin}
+
+With \texttt{theme=forest} the margin holds no garden but a wood: rows of old oaks, drawn in the
+same ink as the flowers would be. Each oak is grown by space colonization (Runions, Lane and
+Prusinkiewicz, 2007): points scattered through the room the crown may take attract the nearest
+buds, which grow a step toward them, until no point is left near a branch. The limbs are as
+thick as the pipe model makes them, the sum of what they carry; the bark is plates split apart by
+growth, a Voronoi net stretched along each limb and lit from one side. The foliage is built in
+masses, a pale one behind the limbs, a dark one among them and a bright one in front, with real
+leaves only at their edges.
+
+A forest is three rows of such trees. The farthest row stands highest on the page, its trees
+grown smaller and scaled down further, so that their plates and leaves shrink with them, and it
+is painted paler, as distance does. A meadow under each row, a shade off the paper, covers the
+feet of the rows behind it like a mist. Every tree paints into layers of its own, so a nearer
+tree covers a farther one whole.
+
+The trees keep out of the text block and the header: a crown may reach toward the text and stops
+at it, a limb near it narrows instead of being cut off. On the last page, where the text leaves
+room below it, a second, lower forest grows there too.
+
+The seasons come from the option \texttt{aging}: spring leaves are smaller and fewer, autumn turns
+them and lets them fall, and brings pumpkins and bats. \texttt{density} thins the rows (two below
+0.6, one below 0.3), and the growth animation brings the trees in from the back.
+
+\newpage
+\section*{The last page}
+
+Here the text ends early, and the wood comes in under it.
+\florilegiumtextend
+\end{document}

@@ -65,8 +65,18 @@ function M.page(g, grow)
     local r = oak.forest(rng, o_)
     stats.trees = stats.trees + r.trees
   end
-  forest(0, g.colright + 0.15, g.ph - 0.4, rows, 1, keep)
-  if spill and D >= 0.3 then
+  local b = g.bleed
+  if b then
+    -- florilegium-svg.lua's --bleed: an e-book page (a part title), no paper edge to stop at and
+    -- no text column to stand beside. One forest from edge to edge, past both into the bleed, so
+    -- the reader's screen cuts it and no straight line inside it does; the crowns keep out of
+    -- the text (or, with a spill, of the text above it) as they do on paper
+    local w = g.pw + 2 * b
+    forest(-b, w, g.ph - 0.4, rows, max(1, floor(w / 7 * D + 0.5)), keep)
+  else
+    forest(0, g.colright + 0.15, g.ph - 0.4, rows, 1, keep)
+  end
+  if spill and D >= 0.3 and not b then
     -- under the text: a strip of its own, lower, the trees in it no taller than the room
     local x0 = g.colright + 0.2
     local w = g.textright - x0 + 0.4

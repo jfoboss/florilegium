@@ -111,6 +111,19 @@
       "formats": [
         "epub"
       ]
+    },
+    "лес": {
+      "gardens": true,
+      "chapter_gardens": true,
+      "gardens_dir": "gardens/лес",
+      "gardens_suffix": "_лес",
+      "garden_generator": {
+        "theme": "forest"
+      },
+      "formats": [
+        "epub",
+        "fb2"
+      ]
     }
   }
 }

@@ -292,6 +292,38 @@ def deep_merge(base: dict, over: dict) -> dict:
     return out
 
 
+def apply_gardens_dir(raw: dict) -> dict:
+    """gardens_dir (обычно в режиме): папка, где лежат сады этого режима. Картинки частей
+    берутся оттуда под своими именами, сады глав — из её chapters/ (если в chapter_gardens
+    не задан свой dir). Так у книги два набора садов, цветы и лес, при одном списке частей."""
+    gd = raw.get("gardens_dir")
+    if not gd:
+        return raw
+    raw = copy.deepcopy(raw)
+    gd = str(gd).rstrip("/")
+    for part in raw.get("parts") or []:
+        g = part.get("garden")
+        if isinstance(g, str):
+            part["garden"] = f"{gd}/{Path(g).name}"
+        elif isinstance(g, dict) and g.get("image"):
+            g["image"] = f"{gd}/{Path(g['image']).name}"
+    cg = raw.get("chapter_gardens")
+    if cg is True:
+        raw["chapter_gardens"] = {"dir": f"{gd}/chapters"}
+    elif isinstance(cg, dict) and "dir" not in cg:
+        cg["dir"] = f"{gd}/chapters"
+    return raw
+
+
+def mode_raw(raw: dict, mode: str | None) -> dict:
+    """Сырой book.json в режиме mode (None — без режима): как load_config, но без проверок,
+    которым нужны готовые картинки, — для make_gardens.py."""
+    modes = raw.get("modes") or {}
+    out = deep_merge(raw, modes[mode]) if mode else copy.deepcopy(raw)
+    out.pop("modes", None)
+    return apply_gardens_dir(out)
+
+
 def load_config(path: str | Path, mode: str | None = None, gardens: bool | None = None,
                 live: bool | None = None) -> Config:
     path = Path(path).resolve()
@@ -308,6 +340,7 @@ def load_config(path: str | Path, mode: str | None = None, gardens: bool | None 
                              f"Есть: {', '.join(modes)}")
         raw = deep_merge(raw, modes[mode])
     raw.pop("modes", None)
+    raw = apply_gardens_dir(raw)
 
     cfg = Config(raw)
     cfg["_base"] = path.parent
@@ -407,7 +440,8 @@ def load_config(path: str | Path, mode: str | None = None, gardens: bool | None 
                                  "Сгенерируйте их: make_gardens.py --config …")
         if cfg["gardens_live"]:
             if garden_gen(cfg)["theme"] not in ("flora", ""):
-                raise SystemExit("book.json: живой сад умеет только тему flora (garden_generator.theme)")
+                raise SystemExit("book.json: живой сад умеет только тему flora (garden_generator.theme); "
+                                 "лес и другие темы — в обычном режиме с садом, картинками")
             if not GARDEN_LIVE_JS.exists():
                 raise SystemExit(f"живой сад: нет движка {GARDEN_LIVE_JS.name} рядом со скриптами скилла")
             if not any("seed" in p["garden"] for p in with_g) and not cfg["chapter_gardens"]:

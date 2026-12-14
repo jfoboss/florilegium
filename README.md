@@ -175,6 +175,48 @@ pumpkins, bats), `density` thins the rows. A forest page is heavy, three to five
 
 ![a page and a last page with the forest theme](gallery/forest.png)
 
+In a document, the forest is a theme like any other. With `aging` the seasons follow the
+document, and `\florilegiumage` sets one from a page on: below 0.3 is spring, from 0.7 autumn.
+
+```latex
+\usepackage[grown,theme=forest,aging]{florilegium}   % three rows of oaks, spring to autumn
+\usepackage[grown,theme=forest,density=0.5]{florilegium}   % two rows; below 0.3, one
+\florilegiumage{0.8}                                 % autumn from this page on
+\florilegiumtheme{forest}                            % or a forest from this page on only
+\florilegiumdraw{oak}{1}                             % one oak, inside a tikzpicture (theme=forest)
+```
+
+`forest.tex` is a two-page demo (`make forest.pdf`). Without TeX, `florilegium-svg.lua` grows
+the same pages, about two seconds each:
+
+![the forest in spring, summer and autumn, seed 4](gallery/forest-seasons.png)
+
+```sh
+lua florilegium-svg.lua --seed 4 --theme forest --season spring > spring.svg   # also summer, autumn
+```
+
+![the forest at density 0.5 and 0.2, in sepia ink, and in green on a last page](gallery/forest-dials.png)
+
+```sh
+lua florilegium-svg.lua --seed 9 --theme forest --density 0.5 > two-rows.svg
+lua florilegium-svg.lua --seed 9 --theme forest --density 0.2 > one-row.svg
+lua florilegium-svg.lua --seed 9 --theme forest --season autumn --ink 5B2A1F > sepia.svg
+lua florilegium-svg.lua --seed 11 --theme forest --ink 2F6B4F --textend 140mm > last-page.svg
+```
+
+The trees can also be grown in a frame of any size, outside a page. `tools/trees/oak.lua` grows
+one oak and `tools/trees/forest.lua` a forest, each in green or the blue ink. Spring and autumn,
+the number of rows and trees, and the haze over the far rows are set through the environment:
+
+![one oak in green, 14 by 16 cm, and an autumn forest, 28 by 14 cm](gallery/forest-trees.png)
+
+```sh
+mkdir -p build/trees                                                  # the tools write here
+lua5.4 tools/trees/oak.lua oak-3 14 16 3 green                        # -> build/trees/oak-3.svg
+SEASON=autumn lua5.4 tools/trees/forest.lua forest-5 28 14 5 green    # -> build/trees/forest-5.svg
+ROWS=2 TREES=4 HAZE=0.6 lua5.4 tools/trees/forest.lua wood 30 12 8 blue
+```
+
 ```latex
 \usepackage[grown,theme=geometric]{florilegium}   % or theme=math, theme=forest; the whole document
 \florilegiumtheme{math}                            % or from the page this stands on

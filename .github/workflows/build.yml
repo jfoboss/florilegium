@@ -58,6 +58,7 @@ jobs:
             specimen.tex
             specimen-geometric.tex
             ornaments.tex
+            forest.tex
           latexmk_use_lualatex: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -68,6 +69,12 @@ jobs:
             florilegium-grow.pdf
             showcase.pdf
             spread.pdf
+      # the forest theme's page, on its own: the release attaches only the four documents above
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: forest-pdf
+          if-no-files-found: error
+          path: forest.pdf
 
   # A release starts with a tag: git tag -a v1.3 -m v1.3 && git push origin v1.3, after a
   # commit that sets the version everywhere (CLAUDE.md, Releases); the lua job stops a tag

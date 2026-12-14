@@ -16,7 +16,7 @@ local PAGES = {
   { "forest-7", { seed = 7, theme = "forest" } },
   { "forest-8-last-autumn", { seed = 8, theme = "forest", textend = "120mm", season = "autumn" } },
 }
-local out, rep = arg[1], tonumber(arg[2] or "1")
+local out, rep = arg[1] ~= "" and arg[1] or nil, tonumber(arg[2] or "1")
 if out then os.execute("mkdir -p '" .. out .. "'") end
 local total_t, total_b = 0, 0
 print(string.format("%-24s %8s %9s %9s", "page", "cpu s", "SVG KB", "heap +MB"))

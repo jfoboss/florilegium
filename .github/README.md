@@ -77,7 +77,9 @@ FB2 и MOBI (здесь их показывает Calibre). Текст пове�
 
 С `theme=forest` на полях растёт не цветок, а лес из старых дубов. Три ряда стоят друг за другом: дальние деревья выше на странице, меньше и бледнее, под каждым рядом луг, как туман. На последней странице второй лес растёт под текстом. Кроны обходят текст и колонтитул. С `aging` по книге идут весна, лето и осень (листопад, тыквы, летучие мыши), а `density` убирает ряды.
 
-![Страница и последняя страница с темой forest](../gallery/forest.png)
+![Первая и последняя страница главы 2 с темой forest, seed 5](../gallery/forest.png)
+
+Страницы на картинках этого раздела — настоящие главы «Войны в Раю», свёрстанные LuaLaTeX прямо из Markdown книги ([`examples/war-in-heaven/latex/`](../examples/war-in-heaven/latex), все пять картинок перерисовывает `make story`). Здесь глава 2 «Прыжок» с `\def\florilegiumseed{5}`: первая страница и последняя, где под текстом вырос второй лес.
 
 В документе LaTeX это обычная тема:
 
@@ -89,7 +91,7 @@ FB2 и MOBI (здесь их показывает Calibre). Текст пове�
 \florilegiumdraw{oak}{1}                                 % один дуб внутри tikzpicture
 ```
 
-Без TeX те же страницы рисует `florilegium-svg.lua`, около двух секунд на страницу. Весна, лето и осень, seed 4:
+Без TeX те же страницы рисует `florilegium-svg.lua`, около двух секунд на страницу. Весна, лето и осень, seed 4, на первых страницах главы 1, пролога и главы 3:
 
 ![Лес весной, летом и осенью](../gallery/forest-seasons.png)
 
@@ -97,16 +99,18 @@ FB2 и MOBI (здесь их показывает Calibre). Текст пове�
 lua5.4 florilegium-svg.lua --seed 4 --theme forest --season spring > spring.svg   # и summer, autumn
 ```
 
-Плотность 0.5 и 0.2, сепия осенью и зелёные чернила на последней странице:
+Плотность 0.5 и 0.2 (глава 6 и послесловие), сепия осенью (вторая страница главы 3) и зелёные чернила на последней странице главы 4:
 
 ![Лес при плотности 0.5 и 0.2, сепией и зелёным на последней странице](../gallery/forest-dials.png)
 
 ```sh
 lua5.4 florilegium-svg.lua --seed 9 --theme forest --density 0.5 > two-rows.svg
 lua5.4 florilegium-svg.lua --seed 9 --theme forest --density 0.2 > one-row.svg
-lua5.4 florilegium-svg.lua --seed 9 --theme forest --season autumn --ink 5B2A1F > sepia.svg
-lua5.4 florilegium-svg.lua --seed 11 --theme forest --ink 2F6B4F --textend 140mm > last-page.svg
+lua5.4 florilegium-svg.lua --seed 9 --page 2 --theme forest --season autumn --ink 5B2A1F > sepia.svg
+lua5.4 florilegium-svg.lua --seed 11 --page 4 --theme forest --ink 2F6B4F --textend 239.60117pt > last-page.svg
 ```
+
+`--page` и `--textend` говорят, какая это страница главы и где на ней кончается текст, как его измерил LuaLaTeX (`tools/story.sh` печатает это значение). С ними командная строка растит ровно тот сад, что на картинке, те же операторы PDF.
 
 Деревья растут и сами по себе, в рамке любого размера: `tools/trees/oak.lua` растит один дуб, `tools/trees/forest.lua` лес, зелёным или синим. Сезон, число рядов и деревьев и дымка над дальними рядами задаются переменными окружения:
 
@@ -142,7 +146,7 @@ ROWS=2 TREES=4 HAZE=0.6 lua5.4 tools/trees/forest.lua wood 30 12 8 blue
 
 С `theme=kelp` поля уходят под воду. По дну лежат камни, на большинстве — куст гигантской ламинарии: ризоид из тонких корней держится за камень, стебли медленной волной поднимаются к поверхности, у каждой пластины свой поплавок. Течение одно на всю страницу, по нему бежит волна, и соседи качаются вместе; в водовороте пластины разворачиваются против течения. Стебель, упёршийся в текст, обходит его или ложится под ним, как у поверхности стебли ложатся в полог. Между камнями растёт подлесок, вдали стоят бледные кусты, сверху падают лучи. Дальше живность: стайка рыбок, гарибальди медным цветом, морской окунь, медузы, креветка, на камнях и песке звёзды, ежи, актинии, краб, трубач, яйцо ската, а у поверхности спят на спине выдры. `novisitors` и плотность ниже 0.5 убирают выдр. Лес нарисовала Ilse Funkhouser (ветка `studio-editor` форка funkhouserw/florilegium, MIT); здесь он стал темой: поля, лес под текстом на последней странице, анимация, а для книг ещё и порт на JS.
 
-![Подводный лес: страница и последняя страница](../gallery/kelp.png)
+![Подводный лес: первая и последняя страница главы 5, seed 3](../gallery/kelp.png)
 
 ```latex
 \usepackage[grown,theme=kelp]{florilegium}   % или \florilegiumtheme{kelp} с нужной страницы
@@ -150,7 +154,7 @@ ROWS=2 TREES=4 HAZE=0.6 lua5.4 tools/trees/forest.lua wood 30 12 8 blue
 
 ```bash
 lua5.4 florilegium-svg.lua --seed 3 --theme kelp > kelp.svg
-lua5.4 florilegium-svg.lua --seed 3 --theme kelp --textend 120mm --novisitors > kelp-last.svg
+lua5.4 florilegium-svg.lua --seed 3 --page 4 --theme kelp --textend 156.0452pt --novisitors > kelp-last.svg
 ```
 
 Двухстраничное демо: [`kelp.tex`](../kelp.tex) (`make kelp.pdf`).
@@ -165,7 +169,7 @@ lua5.4 florilegium-svg.lua --seed 3 --theme kelp --textend 120mm --novisitors > 
 
 Четыре темы для титульной страницы, по мотивам титулов [wn-mitch/tikz-flora](https://github.com/wn-mitch/tikz-flora): сад растёт как на полях, но в своей рамке, а потом рамка изгибается вокруг блока с названием. `wreath` — венок по овалу, `flank` — два сада по бокам и медальон внизу, `bouquet` — букет, перевязанный лентами (по ленте на строку названия) и бантом, `scrollwork` — овал в медном картуше с завитками, раковиной и медальоном. Блок с названием — это блок текста страницы.
 
-![Четыре титула: wreath, flank, bouquet, scrollwork](../gallery/titles.png)
+![Четыре титула вокруг названия «Войны в Раю»: wreath, flank, bouquet, scrollwork](../gallery/titles.png)
 
 ```latex
 \usepackage[a5paper,left=34mm,right=34mm,top=78mm,bottom=86mm]{geometry}
@@ -173,7 +177,7 @@ lua5.4 florilegium-svg.lua --seed 3 --theme kelp --textend 120mm --novisitors > 
 ```
 
 ```bash
-lua5.4 florilegium-svg.lua --seed 5 --theme bouquet --paper a5 --left 34mm --right 34mm --top 78mm --bottom 86mm --nohead > bouquet.svg
+lua5.4 florilegium-svg.lua --seed 5 --page 3 --theme bouquet --paper a5 --left 34mm --right 34mm --top 78mm --bottom 86mm --nohead > bouquet.svg
 ```
 
 Демо на четыре страницы: [`titles.tex`](../titles.tex) (`make titles.pdf`). В книге титул в рамке включает ключ `title_garden` в `book.json` (`{"layout": "scrollwork", "seed": 3, "image": "gardens/title.png"}`): `make_gardens.py` растит рамку, а сборка ставит её отдельной страницей перед обычным титулом, с названием и автором живым текстом поверх (у `bouquet` — на лентах). Он есть и в книгах с цветами, и в книгах с лесом.

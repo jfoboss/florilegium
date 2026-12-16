@@ -173,7 +173,13 @@ meadow under each row like a mist; on the last page a lower forest grows under t
 crowns keep out of the text and the header. `aging` brings spring and autumn (falling leaves,
 pumpkins, bats), `density` thins the rows. A forest page is heavy, three to five times a flora page.
 
-![a page and a last page with the forest theme](gallery/forest.png)
+![the first and the last page of a chapter of the example story with the forest theme, seed 5](gallery/forest.png)
+
+The pages in these pictures are real chapters of the example story
+([`examples/war-in-heaven`](examples/war-in-heaven), in Russian), set by LuaLaTeX from its
+Markdown (`examples/war-in-heaven/latex/`; `make story` redraws all five pictures). Here, chapter 2
+with `\def\florilegiumseed{5}`: its first page, and its last, where a second forest grows under the
+text.
 
 In a document, the forest is a theme like any other. With `aging` the seasons follow the
 document, and `\florilegiumage` sets one from a page on: below 0.3 is spring, from 0.7 autumn.
@@ -187,7 +193,8 @@ document, and `\florilegiumage` sets one from a page on: below 0.3 is spring, fr
 ```
 
 `forest.tex` is a two-page demo (`make forest.pdf`). Without TeX, `florilegium-svg.lua` grows
-the same pages, about two seconds each:
+the same gardens, about two seconds a page. The first pages of chapter 1, the prologue and
+chapter 3, seed 4:
 
 ![the forest in spring, summer and autumn, seed 4](gallery/forest-seasons.png)
 
@@ -200,9 +207,13 @@ lua florilegium-svg.lua --seed 4 --theme forest --season spring > spring.svg   #
 ```sh
 lua florilegium-svg.lua --seed 9 --theme forest --density 0.5 > two-rows.svg
 lua florilegium-svg.lua --seed 9 --theme forest --density 0.2 > one-row.svg
-lua florilegium-svg.lua --seed 9 --theme forest --season autumn --ink 5B2A1F > sepia.svg
-lua florilegium-svg.lua --seed 11 --theme forest --ink 2F6B4F --textend 140mm > last-page.svg
+lua florilegium-svg.lua --seed 9 --page 2 --theme forest --season autumn --ink 5B2A1F > sepia.svg
+lua florilegium-svg.lua --seed 11 --page 4 --theme forest --ink 2F6B4F --textend 239.60117pt > last-page.svg
 ```
+
+`--page` and `--textend` say which page of the chapter it is and where its text ends, as LuaLaTeX
+measured it (`tools/story.sh` prints it); with them the command line grows the very garden of
+the picture, the same PDF operators.
 
 The trees can also be grown in a frame of any size, outside a page. `tools/trees/oak.lua` grows
 one oak and `tools/trees/forest.lua` a forest, each in green or the blue ink. Spring and autumn,
@@ -224,11 +235,11 @@ understory between the rocks; fish, jellyfish, crabs, sea stars, urchins, anemon
 at the surface (`novisitors`, or a density below 0.5, leaves them out). On the last page a second
 forest grows under the text. `kelp.tex` is a two-page demo (`make kelp.pdf`).
 
-![a page and a last page with the kelp theme](gallery/kelp.png)
+![the first and the last page of chapter 5 with the kelp theme, seed 3](gallery/kelp.png)
 
 ```sh
 lua5.4 florilegium-svg.lua --seed 3 --theme kelp > kelp.svg
-lua5.4 florilegium-svg.lua --seed 3 --theme kelp --textend 120mm --novisitors > kelp-last.svg
+lua5.4 florilegium-svg.lua --seed 3 --page 4 --theme kelp --textend 156.0452pt --novisitors > kelp-last.svg
 ```
 
 **Title frames**, after the title pages of [wn-mitch/tikz-flora](https://github.com/wn-mitch/tikz-flora)
@@ -238,10 +249,10 @@ each side, a medallion at the foot), `bouquet` (a bouquet tied with a ribbon acr
 title, one per 1.4 cm of the block, and a bow), `scrollwork` (an oval in copper scrollwork). A title
 page has no head rule. `titles.tex` shows all four (`make titles.pdf`).
 
-![the four title frames: wreath, flank, bouquet, scrollwork](gallery/titles.png)
+![the four title frames round the example story's title: wreath, flank, bouquet, scrollwork](gallery/titles.png)
 
 ```sh
-lua5.4 florilegium-svg.lua --seed 5 --theme bouquet --paper a5 --left 34mm --right 34mm --top 78mm --bottom 86mm --nohead > bouquet.svg
+lua5.4 florilegium-svg.lua --seed 5 --page 3 --theme bouquet --paper a5 --left 34mm --right 34mm --top 78mm --bottom 86mm --nohead > bouquet.svg
 ```
 
 ```latex

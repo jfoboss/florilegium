@@ -217,8 +217,35 @@ SEASON=autumn lua5.4 tools/trees/forest.lua forest-5 28 14 5 green    # -> build
 ROWS=2 TREES=4 HAZE=0.6 lua5.4 tools/trees/forest.lua wood 30 12 8 blue
 ```
 
+**`theme=kelp`** puts the margin under water (`florilegium-theme-kelp.lua`, Ilse Funkhouser's kelp
+forest from her fork's `studio-editor` branch): rocks along the floor, giant kelp rising from them in
+one current with a wave running through it, steering round the text or lying over beneath it; the
+understory between the rocks; fish, jellyfish, crabs, sea stars, urchins, anemones, and otters asleep
+at the surface (`novisitors`, or a density below 0.5, leaves them out). On the last page a second
+forest grows under the text. `kelp.tex` is a two-page demo (`make kelp.pdf`).
+
+![a page and a last page with the kelp theme](gallery/kelp.png)
+
+```sh
+lua5.4 florilegium-svg.lua --seed 3 --theme kelp > kelp.svg
+lua5.4 florilegium-svg.lua --seed 3 --theme kelp --textend 120mm --novisitors > kelp-last.svg
+```
+
+**Title frames**, after the title pages of [wn-mitch/tikz-flora](https://github.com/wn-mitch/tikz-flora)
+(`florilegium-titles.lua`): the grown garden is grown in a frame of its own and bent round the
+text block, which holds the title. `theme=wreath` (a garland round an oval), `flank` (a garden on
+each side, a medallion at the foot), `bouquet` (a bouquet tied with a ribbon across each line of the
+title, one per 1.4 cm of the block, and a bow), `scrollwork` (an oval in copper scrollwork). A title
+page has no head rule. `titles.tex` shows all four (`make titles.pdf`).
+
+![the four title frames: wreath, flank, bouquet, scrollwork](gallery/titles.png)
+
+```sh
+lua5.4 florilegium-svg.lua --seed 5 --theme bouquet --paper a5 --left 34mm --right 34mm --top 78mm --bottom 86mm --nohead > bouquet.svg
+```
+
 ```latex
-\usepackage[grown,theme=geometric]{florilegium}   % or theme=math, theme=forest; the whole document
+\usepackage[grown,theme=geometric]{florilegium}   % or theme=math, forest, kelp, wreath...; the whole document
 \florilegiumtheme{math}                            % or from the page this stands on
 ```
 
@@ -557,6 +584,9 @@ yet done.
   grow by space colonization, after Runions, Lane & Prusinkiewicz, *Modeling Trees with a Space
   Colonization Algorithm* (Eurographics Workshop on Natural Phenomena, 2007), with limb widths
   from the pipe model.
+- The kelp forest (`florilegium-theme-kelp.lua`) is Ilse Funkhouser's too, from the same fork
+  (branch `studio-editor`, Felilegium's "Kelp forest"). The title frames follow the title pages of
+  [wn-mitch/tikz-flora](https://github.com/wn-mitch/tikz-flora) (MIT); the code is new.
 - The math theme's figures keep the names of the people they come from: Maurer's roses, Vogel's
   model of the sunflower, Temple Fay's butterfly curve, the Petersen graph, Koch's snowflake,
   Hilbert's curve, Lissajous figures, the gasket of Apollonius.

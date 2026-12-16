@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ebook_common import (out_path, strip_tags, load_config, plan, flat_chapters, chapters_clean, probes,  # noqa: E402
                           norm, md_plain, scene_breaks, epub_files, DEFAULT_LEAKS,
                           SVC_EPUB_RE, SVC_FB2_RE, SVC_MD_RE, foreword_text, part_garden,
-                          garden_live_data, chapter_garden, chapters_before_garden_parts)
+                          garden_live_data, chapter_garden, chapters_before_garden_parts, title_garden)
 
 FB2NS = "{http://www.gribuser.ru/xml/fictionbook/2.0}"
 
@@ -194,6 +194,26 @@ def check_target(cfg, rep: Report, name: str, base: Path, formats, until=None, f
                 rep.add("FAIL" if problems else "OK", name, fmt, f"сады на шмуцтитулах: {len(gparts)}",
                         "; ".join(problems[:3]))
                 check_live(cfg, rep, name, fmt, path, gparts, gpages, names, opf)
+            tg = title_garden(cfg)
+            if tg:
+                # титул в рамке: картинка в архиве, страница на неё ссылается, атрибуты SVG целы,
+                # название живым текстом поверх сада, properties=svg
+                tpages = {n: t for n, t in files.items() if n.endswith(".xhtml") and 'xlink:href="images/titlegarden.' in t}
+                problems = []
+                if len(tpages) != 1:
+                    problems.append(f"страниц с рамкой титула {len(tpages)}")
+                for n, t in tpages.items():
+                    if not any(x.endswith("images/titlegarden.png") for x in names):
+                        problems.append("нет images/titlegarden.png")
+                    if 'viewBox="' not in t or 'preserveAspectRatio="' not in t:
+                        problems.append(f"{n}: атрибуты SVG испорчены")
+                    if html.escape(cfg["title"]) not in t:
+                        problems.append(f"{n}: нет названия")
+                    if not re.search(rf'href="{re.escape(Path(n).name)}"[^>]*properties="(?:[^"]* )?svg(?: [^"]*)?"', opf):
+                        problems.append(f"{n}: нет properties=svg в манифесте")
+                rep.add("FAIL" if problems else "OK", name, fmt, f"титул в рамке: {tg['layout']}", "; ".join(problems[:3]))
+            elif any(n.endswith("images/titlegarden.png") for n in names):
+                rep.add("FAIL", name, fmt, "без рамки титула", "в книге лежит images/titlegarden.png")
             if ch_gardens:
                 quiet = chapters_before_garden_parts(cfg, items) & {c["id"] for c in ch_gardens}
                 check_chapter_gardens(cfg, rep, name, fmt, path, ch_gardens, files, names, opf, len(quiet))
@@ -201,7 +221,7 @@ def check_target(cfg, rep: Report, name: str, base: Path, formats, until=None, f
                 js = [n for n in names if n.endswith(".js")]
                 rep.add("FAIL" if js else "OK", name, fmt, "без живого сада: скриптов нет", ", ".join(js[:3]))
             if calm_guard:
-                stray = [n for n in names if re.search(r"images/(?:garden\d+|ch\d+_(?:head|tail|initial))\.", n)]
+                stray = [n for n in names if re.search(r"images/(?:garden\d+|titlegarden|ch\d+_(?:head|tail|initial))\.", n)]
                 rep.add("FAIL" if stray else "OK", name, fmt, "спокойная сборка: садов нет",
                         ", ".join(stray[:3]))
         elif fmt == "fb2":
@@ -404,14 +424,16 @@ def check_live(cfg, rep: Report, name, fmt, path: Path, gparts, gpages, names, o
     with zipfile.ZipFile(path) as z:
         js = z.read(js_name).decode("utf-8")
     seeds = sorted({int(re.search(r'data-florilegium="(\d+)', t).group(1)) for t in live_pages.values()})
-    # лес (слово forest в данных): страница растит дубы, их число — в stats.trees
-    forest = any(re.search(r'data-florilegium="[^"]*\bforest\b', t) for t in live_pages.values())
+    # лес (слово forest в данных): страница растит дубы, их число — в stats.trees;
+    # подводный лес (kelp): число лесов — в stats.forests
+    theme = next((th for th in ("forest", "kelp")
+                  if any(re.search(rf'data-florilegium="[^"]*\b{th}\b', t) for t in live_pages.values())), "flora")
     probe = "var window = {};\n" + js + ("\n;(function () { var F = window.FlorilegiumGarden, out = [];\n"
              "%s.forEach(function (s) { [[120, 36, 12], [90, 27, 9]].forEach(function (w) {\n"
              "  var t = Date.now(), r = F.page({ seed: s, paper: w[0] + 'x200', left: w[1] + 'mm', right: w[2] + 'mm',\n"
              "    top: '36mm', bottom: '12mm', headsep: '0mm', headheight: '0pt', textend: '50mm', bleed: '40bp', theme: %s });\n"
-             "  out.push([s, w[0], r.svg.length, r.stats.motifs || r.stats.trees * 10, Date.now() - t]); }); });\n"
-             "console.log(JSON.stringify(out)); })();\n") % (json.dumps(seeds), json.dumps("forest" if forest else "flora"))
+             "  out.push([s, w[0], r.svg.length, r.stats.motifs || (r.stats.trees || r.stats.forests) * 10, Date.now() - t]); }); });\n"
+             "console.log(JSON.stringify(out)); })();\n") % (json.dumps(seeds), json.dumps(theme))
     with tempfile.TemporaryDirectory() as td:
         f = Path(td, "probe.js")
         f.write_text(probe, encoding="utf-8")
@@ -482,9 +504,11 @@ def check_chapter_gardens(cfg, rep: Report, name, fmt, path: Path, chs, files, n
     with zipfile.ZipFile(path) as z:
         js = z.read(js_name).decode("utf-8")
     seed = int(re.search(r'data-florilegium-(?:band|tail)="(\d+)', next(iter(pages.values()))).group(1))
-    # лес: заставка — полоса дубов, сад в конце — несколько дубов на лугу
-    forest = any(re.search(r'data-florilegium-(?:band|tail)="[^"]*\bforest\b', t) for t in pages.values())
-    band, tail = ("F.forestband", "F.foresttail") if forest else ("F.band", "F.tailgarden")
+    # лес: заставка — полоса дубов, сад в конце — несколько дубов на лугу; подводный лес — так же
+    theme = next((th for th in ("forest", "kelp")
+                  if any(re.search(rf'data-florilegium-(?:band|tail)="[^"]*\b{th}\b', t) for t in pages.values())), "flora")
+    forest = theme != "flora"
+    band, tail = {"forest": ("F.forestband", "F.foresttail"), "kelp": ("F.kelpband", "F.kelptail")}.get(theme, ("F.band", "F.tailgarden"))
     probe = "var window = {};\n" + js + ("\n;(function () { var F = window.FlorilegiumGarden, s = %d, out = [];\n"
              "out.push(%s({ seed: s, width: 114, height: 80 }).length);\n"
              "out.push(%s({ seed: s, width: 114, height: %d }).length);\n"

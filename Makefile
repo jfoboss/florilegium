@@ -2,7 +2,7 @@ LUALATEX = $(RUN) lualatex -interaction=nonstopmode -halt-on-error
 SEEDS   ?= 1 2 3 4 5 6
 # RUN=tools/in-docker builds inside the florilegium-tex image (see tools/Dockerfile)
 RUN     ?=
-LUA      = florilegium-ink.lua florilegium-flora.lua florilegium.lua florilegium-initial.lua florilegium-figures.lua florilegium-theme-geometric.lua florilegium-theme-math.lua florilegium-theme-oak.lua florilegium-theme-forest.lua
+LUA      = florilegium-ink.lua florilegium-flora.lua florilegium.lua florilegium-initial.lua florilegium-figures.lua florilegium-theme-geometric.lua florilegium-theme-math.lua florilegium-theme-oak.lua florilegium-theme-forest.lua florilegium-theme-kelp.lua florilegium-titles.lua
 GS      ?= gs
 SEED    ?= 7
 
@@ -36,6 +36,14 @@ specimen-geometric.pdf: specimen-geometric.tex florilegium.sty $(LUA)
 # the forest theme: rows of oaks in the margin and under the text on the last page
 forest.pdf: forest.tex florilegium.sty florilegium-grow.lua $(LUA)
 	$(LUALATEX) forest.tex
+
+# the kelp theme: a kelp forest in the margin and under the text on the last page
+kelp.pdf: kelp.tex florilegium.sty florilegium-grow.lua $(LUA)
+	$(LUALATEX) kelp.tex
+
+# the title frames: wreath, flank, bouquet, scrollwork, a page each
+titles.pdf: titles.tex florilegium.sty florilegium-grow.lua $(LUA)
+	$(LUALATEX) titles.tex
 
 # \florilegiumornament: single primitives in the text (issue #4)
 ornaments.pdf: ornaments.tex florilegium.sty $(LUA)
@@ -89,7 +97,7 @@ postscript: postscript/florilegium.ps
 pscheck:
 	GS=$(GS) postscript/check.sh
 
-preview: florilegium.pdf florilegium-grow.pdf showcase.pdf spread.pdf specimen-geometric.pdf ornaments.pdf build/geometric.pdf build/math.pdf
+preview: florilegium.pdf florilegium-grow.pdf showcase.pdf spread.pdf specimen-geometric.pdf ornaments.pdf build/geometric.pdf build/math.pdf kelp.pdf titles.pdf
 	mkdir -p gallery build
 	pdftoppm -png -r 110 -singlefile ornaments.pdf gallery/ornaments
 	pdftoppm -png -r 60 -f 2 -l 2 -singlefile build/geometric.pdf gallery/geometric
@@ -107,6 +115,16 @@ preview: florilegium.pdf florilegium-grow.pdf showcase.pdf spread.pdf specimen-g
 	  ims = [Image.open(f).convert('RGB') for f in sorted(glob.glob('build/showcase-*.png'))]; w, h = ims[0].size; \
 	  s = Image.new('RGB', (len(ims) * (w + 8) + 8, h + 16), (235, 235, 240)); \
 	  [s.paste(im, (8 + i * (w + 8), 8)) for i, im in enumerate(ims)]; s.save('gallery/preview-showcase.png')"
+	pdftoppm -png -r 50 kelp.pdf build/kelp
+	pdftoppm -png -r 50 titles.pdf build/titles
+	python3 -c "from PIL import Image; import glob; \
+	  ims = [Image.open(f).convert('RGB') for f in sorted(glob.glob('build/kelp-*.png'))]; w, h = ims[0].size; \
+	  s = Image.new('RGB', (len(ims) * (w + 8) + 8, h + 16), (235, 235, 240)); \
+	  [s.paste(im, (8 + i * (w + 8), 8)) for i, im in enumerate(ims)]; s.save('gallery/kelp.png')"
+	python3 -c "from PIL import Image; import glob; \
+	  ims = [Image.open(f).convert('RGB') for f in sorted(glob.glob('build/titles-*.png'))]; w, h = ims[0].size; \
+	  s = Image.new('RGB', (len(ims) * (w + 8) + 8, h + 16), (235, 235, 240)); \
+	  [s.paste(im, (8 + i * (w + 8), 8)) for i, im in enumerate(ims)]; s.save('gallery/titles.png')"
 
 # the same page as SVG, without TeX (florilegium-svg.lua; any Lua 5.3/5.4):  make svg [SEED=7]
 #   -> build/svg-7.svg, the drawing on page 1 of florilegium-grow.tex with that seed

@@ -11,6 +11,8 @@ const kinds = {
   tile: (seed) => O.tile(Object.assign({ seed }, C)),
   forestband: (seed) => O.forestband(Object.assign({ seed, width: 128, height: 80 }, C)),
   foresttail: (seed) => O.foresttail(Object.assign({ seed, width: 110, height: 26, season: "autumn" }, C)),
+  kelpband: (seed) => O.kelpband(Object.assign({ seed, width: 128, height: 80 }, C)),
+  kelptail: (seed) => O.kelptail(Object.assign({ seed, width: 110, height: 26 }, C)),
 };
 let n = 0, bad = 0;
 const fail = (what) => { bad++; console.log("FAIL", what); };

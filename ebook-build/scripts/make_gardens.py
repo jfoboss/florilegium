@@ -48,7 +48,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ebook_common import (load_config, mode_raw, GARDEN_GEN_DEFAULTS, CHAPTER_GARDEN_DEFAULTS,  # noqa: E402
-                          chapter_garden)
+                          chapter_garden, title_geometry, title_lines, TITLE_SHEET)
 
 # Геометрия листа: под неё рассчитаны GARDEN_LAYOUT и обрезка CROP_PX.
 PAGE = ["--paper", "120x200", "--left", "36mm", "--right", "12mm", "--top", "36mm",
@@ -58,6 +58,7 @@ FOREST_FADE_MM = 12                  # лес на шмуцтитуле тает
 PX_PER_MM = 10
 CROP_PX = (100, 160, 1310, 2170)     # -> 1210×2010 px = холст 121×201 мм
 DEFAULTS = GARDEN_GEN_DEFAULTS     # общие с живым садом (ebook_common.garden_gen)
+EDGE_TO_EDGE = ("forest", "kelp")   # темы, что растут от края до края листа и тают к краям картинки
 
 
 def lua_cmd() -> list[str]:
@@ -86,18 +87,50 @@ def grow(svg_lua: Path, seed: int, gen: dict, out: Path) -> None:
         im = Image.open(png).convert("RGBA")
         a = im.getchannel("A")
         w, h = im.size
-        if gen["theme"] != "forest" and max(a.crop(b).getextrema()[1] for b in ((0, 0, 2, h), (w - 2, 0, w, h), (0, 0, w, 2), (0, h - 2, w, h))):
+        if gen["theme"] not in EDGE_TO_EDGE and max(a.crop(b).getextrema()[1] for b in ((0, 0, 2, h), (w - 2, 0, w, h), (0, 0, w, 2), (0, h - 2, w, h))):
             print(f"  WARN seed {seed}: рисунок касается края холста — увеличьте PAD_PT")
         im = im.crop(CROP_PX)
-        if gen["theme"] == "forest":
+        if gen["theme"] in EDGE_TO_EDGE:
             im = edge_fade(im, FOREST_FADE_MM * PX_PER_MM)
         bb = im.getchannel("A").getbbox()
         # лес растёт от края до края листа и дальше, в запас: срез краем холста — это край экрана
-        if gen["theme"] != "forest" and bb and (bb[0] == 0 or bb[1] == 0 or bb[2] == im.size[0] or bb[3] == im.size[1]):
+        if gen["theme"] not in EDGE_TO_EDGE and bb and (bb[0] == 0 or bb[1] == 0 or bb[2] == im.size[0] or bb[3] == im.size[1]):
             print(f"  WARN seed {seed}: сад обрезан краем холста {bb} — проверьте CROP_PX")
         q = im.quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG)
         info = PngImagePlugin.PngInfo()
         info.add_text("florilegium", stamp(seed, gen))
+        out.parent.mkdir(parents=True, exist_ok=True)
+        q.save(out, optimize=True, pnginfo=info)
+
+
+def title_args(n: int) -> list[str]:
+    """Лист титула в рамке: 120×200 мм, блок названия из n строк по центру (ebook_common.title_geometry)."""
+    g = title_geometry(n)
+    return ["--paper", f"{TITLE_SHEET[0]}x{TITLE_SHEET[1]}", "--left", f"{g['left']:.2f}mm", "--right", f"{g['right']:.2f}mm",
+            "--top", f"{g['top']:.2f}mm", "--bottom", f"{g['bottom']:.2f}mm", "--headsep", "0mm", "--headheight", "0pt", "--nohead"]
+
+
+def title_stamp(tg: dict, n: int, gen: dict) -> str:
+    return json.dumps({"title": tg.get("layout", "wreath"), "seed": int(tg.get("seed", 1)), "page": title_args(n),
+                       **{k: gen[k] for k in ("ink", "accent", "season", "novisitors")}}, sort_keys=True)
+
+
+def grow_title(svg_lua: Path, tg: dict, n: int, gen: dict, out: Path, want: str) -> None:
+    """Рамка титула: сад florilegium вокруг блока названия (темы wreath, flank, bouquet, scrollwork),
+    прозрачный PNG листа целиком, без обрезки, 10 px/мм."""
+    from PIL import Image, PngImagePlugin
+    args = title_args(n) + ["--seed", str(int(tg.get("seed", 1))), "--theme", tg.get("layout", "wreath"),
+                            "--ink", gen["ink"], "--accent", gen["accent"], "--season", str(gen["season"])]
+    if gen.get("novisitors"):
+        args.append("--novisitors")
+    with tempfile.TemporaryDirectory() as td:
+        svg, png = Path(td, "t.svg"), Path(td, "t.png")
+        subprocess.run(lua_cmd() + [str(svg_lua.resolve())] + args + ["-o", str(svg)], check=True, cwd=td)
+        subprocess.run(["rsvg-convert", "-w", str(TITLE_SHEET[0] * PX_PER_MM), str(svg), "-o", str(png)], check=True)
+        im = Image.open(png).convert("RGBA")
+        q = im.quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG)
+        info = PngImagePlugin.PngInfo()
+        info.add_text("florilegium", want)
         out.parent.mkdir(parents=True, exist_ok=True)
         q.save(out, optimize=True, pnginfo=info)
 
@@ -129,7 +162,7 @@ def edge_fade(im, px: int):
 
 def stamp(seed: int, gen: dict) -> str:
     d = {"seed": seed, **gen, "page": PAGE, "crop": CROP_PX, "bleed": PAD_PT}
-    if gen.get("theme") == "forest":
+    if gen.get("theme") in EDGE_TO_EDGE:
         d["fade"] = FOREST_FADE_MM
     return json.dumps(d, sort_keys=True)
 
@@ -161,7 +194,7 @@ def engine_version() -> str:
 
 
 def forest_kind(key: str, gen: dict) -> bool:
-    return gen.get("theme") == "forest" and key in CH_FOREST
+    return gen.get("theme") in EDGE_TO_EDGE and key in CH_FOREST
 
 
 def ch_spec(key: str, gen: dict) -> dict:
@@ -198,8 +231,9 @@ def grow_chapters(jobs: list[dict], root: Path | None) -> None:
     node = shutil.which("node")
     if js_jobs and not node:
         raise SystemExit("make_gardens: садам в главах нужен node (движок florilegium на JS)")
-    if lua_jobs and not (root and (root / "florilegium-theme-oak.lua").exists()):
-        raise SystemExit("make_gardens: лесу в главах нужен florilegium с florilegium-theme-oak.lua — укажите --florilegium")
+    for th, mod in (("forest", "florilegium-theme-oak.lua"), ("kelp", "florilegium-theme-kelp.lua")):
+        if any(j["gen"].get("theme") == th for j in lua_jobs) and not (root and (root / mod).exists()):
+            raise SystemExit(f"make_gardens: теме {th} в главах нужен florilegium с {mod} — укажите --florilegium")
     if not shutil.which("rsvg-convert"):
         raise SystemExit("make_gardens: нужен rsvg-convert (пакет librsvg2-bin)")
     with tempfile.TemporaryDirectory() as td:
@@ -219,7 +253,8 @@ def grow_chapters(jobs: list[dict], root: Path | None) -> None:
         def forest(j):   # полоса леса — секунд двадцать, поэтому параллельно
             gen = j["gen"]
             subprocess.run(lua_cmd() + [str(FOREST_LUA), str(root.resolve()), j["key"], str(j["seed"]), gen["ink"],
-                                        gen["accent"], str(gen["season"]), "0" if gen.get("novisitors") else "1", j["svg"]],
+                                        gen["accent"], str(gen["season"]), "0" if gen.get("novisitors") else "1", j["svg"],
+                                        gen["theme"]],
                            check=True, cwd=td)
         with ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as ex:
             list(ex.map(forest, lua_jobs))
@@ -322,6 +357,21 @@ def main() -> None:
             print(f"сад: {part.get('label') or part.get('name')} — seed {g['seed']} -> {g['image']}")
             grow(svg_lua, int(g["seed"]), gen, out)
             made += 1
+        tg = mraw.get("title_garden")
+        if isinstance(tg, dict) and tg.get("image"):
+            n = len(title_lines(mraw))
+            out = cfg_path.parent / tg["image"]
+            want = title_stamp(tg, n, gen)
+            if claim(out, want, mode):
+                from PIL import Image
+                if out.exists() and not a.force and Image.open(out).info.get("florilegium") == want:
+                    skipped += 1
+                else:
+                    if not svg_lua or not svg_lua.exists():
+                        raise SystemExit("make_gardens: рамку титула нужно вырастить — укажите --florilegium (папка с florilegium-svg.lua)")
+                    print(f"титул в рамке: {tg.get('layout', 'wreath')} — seed {tg.get('seed', 1)} -> {tg['image']}")
+                    grow_title(svg_lua, tg, n, gen, out, want)
+                    made += 1
         jobs, sk = chapter_jobs(cfg_path, mraw, gen, a.force)
         ch_all += [j for j in jobs if claim(j["out"], j["stamp"], mode)]
         skipped += sk

@@ -29,7 +29,7 @@ from ebook_common import (out_path, load_config, plan, flat_chapters, chapters_c
                           md_to_xhtml, md_to_fb2, Config, note_xhtml, note_fb2,
                           stub_xhtml, stub_fb2, stub_md, foreword_text, garden_svg, part_garden,
                           garden_live_data, GARDEN_LIVE_JS, chapter_garden, garden_seed_data, add_initial,
-                          chapters_before_garden_parts)
+                          chapters_before_garden_parts, title_garden, title_svg)
 
 CSS = """@namespace epub "http://www.idpf.org/2007/ops";
 body { font-family: Georgia, "Times New Roman", serif; font-size: 1em; line-height: 1.55; margin: 1em; color: #1a1a1a; }
@@ -201,6 +201,25 @@ def build_epub(cfg: Config, out: Path, d: str, fragment: dict | None = None) -> 
     extra = ""
     if fragment and fragment.get("range_label"):
         extra = f'<div class="build-date">{esc(fragment["range_label"])}</div>'
+    tg = title_garden(cfg)
+    if tg:
+        # титул в рамке: сад вокруг названия (make_gardens.py), строки названия — живой текст поверх
+        src = cfg.path(tg["image"])
+        book.add_item(epub.EpubImage(uid="titlegarden", file_name="images/titlegarden.png",
+                                     media_type="image/png", content=src.read_bytes()))
+        counter[0] += 1
+        framed = RawXhtml(title=cfg.text("title_page"), file_name=f"p{counter[0]:03d}.xhtml", lang=lang)
+        framed.content = f'''<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="{lang}" xml:lang="{lang}">
+<head><title>{esc(cfg.text("title_page"))}</title><link rel="stylesheet" type="text/css" href="style/main.css"/></head>
+<body class="garden"><section epub:type="titlepage" class="garden-part"><div class="garden">
+{title_svg(cfg, "images/titlegarden.png", tg["layout"])}
+</div></section></body>
+</html>'''
+        framed.properties.append("svg")
+        book.add_item(framed)
+        spine.append(framed)
     titul = page(cfg.text("title_page"), f"""<div class="titulnaya">
 <h1>{esc(cfg['title'])}</h1>
 {f'<div class="subtitle">{esc(cfg["subtitle"])}</div>' if cfg.get('subtitle') else ''}
@@ -210,7 +229,7 @@ def build_epub(cfg: Config, out: Path, d: str, fragment: dict | None = None) -> 
 {extra}
 <div class="build-date">{esc(cfg.text('built'))} {d}</div>
 </div>""")
-    toc = [epub.Link(titul.file_name, cfg.text("title_page"), "titul")]
+    toc = [epub.Link((framed if tg else titul).file_name, cfg.text("title_page"), "titul")]
 
     if cfg["annotation"]:
         paras = "".join(f"<p>{esc(p)}</p>" for p in cfg["annotation"])

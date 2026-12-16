@@ -4,19 +4,19 @@ A hand port of the grown composition from Lua to plain JavaScript (no dependenci
 put florilegium gardens into ePub books. The engine is modern JavaScript (`const`/`let`, arrow
 functions, `for…of`, `Map`, `??`: Safari 13.1, Chrome 80 and later); the page scripts
 `shmuc.js` and `chapter.js` are ES5. A reader whose engine is older fails to parse the bundle,
-and the page keeps its static garden, which is there for readers without scripts anyway. Scope: themes `flora` and
-`forest` (the oaks, `src/oak.js`, and the forest page, `src/forest.js`), the page without a header,
+and the page keeps its static garden, which is there for readers without scripts anyway. Scope: themes `flora`,
+`forest` (the oaks, `src/oak.js`, and the forest page, `src/forest.js`) and `kelp` (the kelp forest, `src/kelp.js`), the page without a header,
 no animation, no initials. It draws the same garden as
 `florilegium-svg.lua` for the same options, with the engine's own math (`Math.sin`, `pow`,
 `toFixed`...): the same seed gives the same picture on one platform, but another engine may
 differ in the last bit of a sine and, now and then, grow a branch elsewhere. That is fine for a
 garden regrown on every page view. On top of the port, engine version 2
 adds chapter ornaments made with the same engine (they have no Lua counterpart); version 3 adds
-the forest: the page with `theme: "forest"` and the forest's chapter ornaments.
+the forest: the page with `theme: "forest"` and the forest's chapter ornaments; version 4 the kelp forest, the same way.
 
 Why a port, when `web/` already runs the Lua in the browser through wasmoon: an ePub
 can't load a WebAssembly runtime from a CDN, and most e-readers run only a small subset of
-JS. The port is one self-contained file (`dist/florilegium-garden.js`, ~230 KB with the oaks) that an
+JS. The port is one self-contained file (`dist/florilegium-garden.js`, ~340 KB with the oaks and the kelp) that an
 ePub ships next to its XHTML.
 
 ## How it is used in a book
@@ -44,19 +44,19 @@ is an 80 mm band that takes about a third of the page, and the chapter-end garde
 same millimeters per pixel, so the flowers match. Here too the images are the fallback.
 
 ```html
-<div class="ch-head"><svg data-florilegium-band="seed ink accent season [novisitors] [forest]" ...><image .../></svg></div>
-<div class="ch-tail"><svg data-florilegium-tail="seed ink accent season [novisitors] [forest]" ...><image .../></svg></div>
+<div class="ch-head"><svg data-florilegium-band="seed ink accent season [novisitors] [forest|kelp]" ...><image .../></svg></div>
+<div class="ch-tail"><svg data-florilegium-tail="seed ink accent season [novisitors] [forest|kelp]" ...><image .../></svg></div>
 ```
 
 The word `forest` in the data grows the forest instead of flowers: on the part title the forest
 page (it fades out toward the left, right and bottom over 12 mm, as the static picture does),
-in the chapter `forestband` and `foresttail`.
+in the chapter `forestband` and `foresttail`. The word `kelp` grows the kelp forest the same way (`kelpband`, `kelptail`).
 
 ## The engine
 
-`FlorilegiumGarden` (`version: 3`); every function returns an SVG string, except `page`:
+`FlorilegiumGarden` (`version: 4`); every function returns an SVG string, except `page`:
 
-- `page(options)` — the options of `florilegium-svg.lua`'s `M.page`, `theme` (`flora` or `forest`) and `bleed` included (#27, merged into this fork's v1.3); returns `{ svg }`. `shmuc.js` asks for `bleed: "40bp"`, as `make_gardens.py` does, so the live garden and the static picture are clipped alike.
+- `page(options)` — the options of `florilegium-svg.lua`'s `M.page`, `theme` (`flora`, `forest` or `kelp`) and `bleed` included (#27, merged into this fork's v1.3); returns `{ svg }`. `shmuc.js` asks for `bleed: "40bp"`, as `make_gardens.py` does, so the live garden and the static picture are clipped alike.
 - `band({ seed, ink, accent, width, height = 80, season, visitors, id })` — the headpiece:
   the grown garden on a low, wide `width × height` mm sheet, a narrow column on the left
   and branches running right; the mask is lifted on all sides but the bottom.
@@ -68,6 +68,9 @@ in the chapter `forestband` and `foresttail`.
   two rows of oaks across the band, straight sides (ebook-build's `forest_render.lua head`, any width).
 - `foresttail({ seed, ink, accent, width, height = 26, season, visitors, id })` — oaks on a meadow, one
   per ~23 mm (`forest_render.lua tail`).
+- `kelpband({ seed, ink, accent, width, height = 80, visitors, id })` — the kelp forest's headpiece, floor to
+  surface, otters with visitors (`forest_render.lua head … kelp`).
+- `kelptail({ seed, ink, accent, width, height = 26, id })` — a stretch of sea floor and its understory.
 - `tile({ seed, ink, accent, wash = 0.3, id })` — the initial tile, 20 × 20 mm: a double
   frame, a mottled wash and a vine; the middle stays free for the letter, which is live text.
 
@@ -87,7 +90,8 @@ element's index into it.
   shared with the ornaments; `florilegium-svg.lua`, `florilegium.lua`).
 - `src/oak.js`, `src/forest.js` — ports of `florilegium-theme-oak.lua` (the tree, the forest; not
   the cats or `initial_for`) and of `florilegium-theme-forest.lua`'s page.
-- `src/ornaments.js` — the chapter ornaments: `band`, `tailgarden`, `vignette`, `tile`, `forestband`, `foresttail`.
+- `src/kelp.js` — a port of `florilegium-theme-kelp.lua`: the kelp forest and the theme's page (no animation).
+- `src/ornaments.js` — the chapter ornaments: `band`, `tailgarden`, `vignette`, `tile`, `forestband`, `foresttail`, `kelpband`, `kelptail`.
 - `src/shmuc.js`, `src/chapter.js` — the part-title and chapter scripts described above.
 - `tools/bundle.js` — everything in one file, `dist/florilegium-garden.js`: the modules,
   the `FlorilegiumGarden` object, then `shmuc.js` and `chapter.js`.
@@ -107,9 +111,10 @@ compared: numbers within a tolerance, pages as pictures.
     node test/page_pixels.js quick #   the text block, painted share of the page within 30%
     node test/ornaments_smoke.js   # the ornaments: well-formed SVG, deterministic (no Lua side)
     node test/forest_cross.js      # 6 forest pages vs the Lua: ≥ 90% of SVG elements the same (97–100% now)
+    node test/kelp_cross.js        # 6 kelp pages vs the Lua, the same way (100% now)
 
 **Not kept in sync automatically**, like `postscript/`: a change to a primitive, to
-`florilegium-grow.lua` or to the oaks has to be made here too; `page_pixels.js` and `flora_cross.js` say when.
+`florilegium-grow.lua`, to the oaks or to the kelp has to be made here too; `page_pixels.js` and `flora_cross.js` say when.
 
 Then rebuild the bundle:
 

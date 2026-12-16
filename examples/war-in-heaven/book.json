@@ -101,7 +101,12 @@
       "formats": [
         "epub",
         "fb2"
-      ]
+      ],
+      "title_garden": {
+        "layout": "wreath",
+        "seed": 5,
+        "image": "gardens/title.png"
+      }
     },
     "живой": {
       "gardens": true,
@@ -110,7 +115,12 @@
       "gardens_suffix": "_живой_сад",
       "formats": [
         "epub"
-      ]
+      ],
+      "title_garden": {
+        "layout": "wreath",
+        "seed": 5,
+        "image": "gardens/title.png"
+      }
     },
     "лес": {
       "gardens": true,
@@ -133,6 +143,42 @@
       "gardens_suffix": "_живой_лес",
       "garden_generator": {
         "theme": "forest"
+      },
+      "formats": [
+        "epub"
+      ]
+    },
+    "подводный лес": {
+      "gardens": true,
+      "chapter_gardens": true,
+      "gardens_dir": "gardens/подводный_лес",
+      "gardens_suffix": "_подводный_лес",
+      "garden_generator": {
+        "theme": "kelp"
+      },
+      "title_garden": {
+        "layout": "scrollwork",
+        "seed": 3,
+        "image": "gardens/title.png"
+      },
+      "formats": [
+        "epub",
+        "fb2"
+      ]
+    },
+    "живой подводный лес": {
+      "gardens": true,
+      "gardens_live": true,
+      "chapter_gardens": true,
+      "gardens_dir": "gardens/подводный_лес",
+      "gardens_suffix": "_живой_подводный_лес",
+      "garden_generator": {
+        "theme": "kelp"
+      },
+      "title_garden": {
+        "layout": "scrollwork",
+        "seed": 3,
+        "image": "gardens/title.png"
       },
       "formats": [
         "epub"

@@ -7,9 +7,11 @@ the procedurally grown Delft-blue margins for LuaLaTeX, adapted to put those gar
 It adds three things:
 - [`js/`](../js/README.md) — a JavaScript port of the garden generator, the same garden as the Lua, so an ePub can regrow a garden to the reader's screen;
 - [`ebook-build/`](../ebook-build/SKILL.md) — a Claude skill, in Russian, that builds and verifies ePub, FB2 and MOBI from a Markdown manuscript, with gardens on part-title pages and in chapters;
-- [`examples/`](../examples/war-in-heaven/README.md) — a short story built every way the skill can build it, with flowers and with a forest.
+- [`examples/`](../examples/war-in-heaven/README.md) — a short story built every way the skill can build it, with flowers, a forest and a kelp forest.
 
-On top of upstream v1.3 it also has a forest theme (`theme=forest`, oaks by Ilse Funkhouser; [pictures and examples](#лес)) and a
+On top of upstream v1.3 it also has a forest theme (`theme=forest`, oaks by Ilse Funkhouser; [pictures and examples](#лес)), a kelp forest
+(`theme=kelp`, also Ilse Funkhouser's; [pictures](#подводный-лес)), title frames after wn-mitch/tikz-flora
+(`theme=wreath|flank|bouquet|scrollwork`; [pictures](#титул-в-рамке)), all three in the e-books too, and a
 faster SVG path: ink writes compact SVG itself, about 2× faster and less than half the size, in Lua
 and in the JS port alike.
 
@@ -33,10 +35,12 @@ Upstream's own README is [`README.md`](../README.md); everything there still hol
 
 | Папка | Что это |
 |---|---|
-| [`js/`](../js/README.md) | Порт генератора на JavaScript: страница с садом, заставка главы, концовка, плитка буквицы и скрипты живых страниц ePub. Один файл [`js/dist/florilegium-garden.js`](../js/dist/florilegium-garden.js), около 130 КБ, без зависимостей |
+| [`js/`](../js/README.md) | Порт генератора на JavaScript: страница с садом, заставка главы, концовка, плитка буквицы и скрипты живых страниц ePub. Один файл [`js/dist/florilegium-garden.js`](../js/dist/florilegium-garden.js), около 340 КБ с дубами и подводным лесом, без зависимостей |
 | [`ebook-build/`](../ebook-build/SKILL.md) | Скилл для Claude: сборка ePub, FB2, MOBI, Markdown и фрагментов из глав в Markdown, проверка готовых файлов, режимы, альфа-сборки, сады, переносимый комплект проекта |
-| [`examples/war-in-heaven/`](../examples/war-in-heaven/README.md) | Рассказ «Война в Раю», собранный пятью способами: спокойно, с садами, с живым садом, с лесом, с живым лесом |
+| [`examples/war-in-heaven/`](../examples/war-in-heaven/README.md) | Рассказ «Война в Раю», собранный семью способами: спокойно, с садами, с живым садом, с лесом, с живым лесом, с подводным лесом, с живым подводным лесом |
 | [`florilegium-theme-oak.lua`](../florilegium-theme-oak.lua), [`florilegium-theme-forest.lua`](../florilegium-theme-forest.lua) | Тема `theme=forest`: вместо растения на полях растёт лес из дубов, рядами, дальние меньше и бледнее, с лугом под каждым рядом; на последней странице второй лес под текстом. Растёт и в книгах: шмуцтитулы, заставки и концовки глав. Дубы взяты из форка [funkhouserw/florilegium](https://github.com/funkhouserw/florilegium) (Ilse Funkhouser, MIT). Демо — [`forest.tex`](../forest.tex), примеры с картинками — [ниже](#лес) |
+| [`florilegium-theme-kelp.lua`](../florilegium-theme-kelp.lua) | Тема `theme=kelp`: на полях подводный лес — камни, ламинарии до поверхности, подлесок, рыбы, выдры, медузы, крабы, морские звёзды. Взят из ветки `studio-editor` форка [funkhouserw/florilegium](https://github.com/funkhouserw/florilegium) (Ilse Funkhouser, MIT), на JS — `js/src/kelp.js`. Демо — [`kelp.tex`](../kelp.tex), [ниже](#подводный-лес) |
+| [`florilegium-titles.lua`](../florilegium-titles.lua) | Титул в рамке: сад вырастает в своей рамке и изгибается вокруг блока с названием, четыре вида (`wreath`, `flank`, `bouquet`, `scrollwork`). Идея — титулы [wn-mitch/tikz-flora](https://github.com/wn-mitch/tikz-flora). Демо — [`titles.tex`](../titles.tex), [ниже](#титул-в-рамке) |
 | [`tools/bench/`](../tools/bench/) | Замеры скорости и размера SVG и сравнение страниц как картинок в Chromium |
 | всё остальное | florilegium [v1.3](https://github.com/kevinraymond/florilegium/releases/tag/v1.3), с одной переделкой: SVG теперь пишет сам `florilegium-ink.lua`, а не перевод PDF-операторов. Пути относительные, в целых десятых пункта, краски — CSS-классы. Страница в среднем ~2 МБ вместо ~5 МБ и рисуется примерно вдвое быстрее; рисунок тот же, байты другие (PDF для LuaLaTeX не изменился) |
 
@@ -63,7 +67,9 @@ FB2 и MOBI (здесь их показывает Calibre). Текст пове�
 | Живой сад | [epub](../examples/war-in-heaven/книги/Война_в_Раю_живой_сад.epub) | — | — |
 | Лес | [epub](../examples/war-in-heaven/книги/Война_в_Раю_лес.epub) | [fb2](../examples/war-in-heaven/книги/Война_в_Раю_лес.fb2) | — |
 | Живой лес | [epub](../examples/war-in-heaven/книги/Война_в_Раю_живой_лес.epub) | — | — |
-| Фрагмент: пролог и главы 1–2 | [спокойный](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент.epub), [с садами](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент_сад.epub), [живой](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент_живой_сад.epub), [лес](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент_лес.epub), [живой лес](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент_живой_лес.epub) | — | — |
+| Подводный лес | [epub](../examples/war-in-heaven/книги/Война_в_Раю_подводный_лес.epub) | [fb2](../examples/war-in-heaven/книги/Война_в_Раю_подводный_лес.fb2) | — |
+| Живой подводный лес | [epub](../examples/war-in-heaven/книги/Война_в_Раю_живой_подводный_лес.epub) | — | — |
+| Фрагмент: пролог и главы 1–2 | [спокойный](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент.epub), [с садами](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент_сад.epub), [живой](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент_живой_сад.epub), [лес](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент_лес.epub), [живой лес](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент_живой_лес.epub), [подводный лес](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент_подводный_лес.epub), [живой подводный лес](../examples/war-in-heaven/книги/Война_в_Раю_фрагмент_живой_подводный_лес.epub) | — | — |
 
 Живой сад виден в Apple Books и в читалках на браузерном движке. Где скриптов нет (e-ink, Kindle, FB2, MOBI), остаётся та же картинка, что в садовой сборке.
 
@@ -131,6 +137,46 @@ ROWS=2 TREES=4 HAZE=0.6 lua5.4 tools/trees/forest.lua wood 30 12 8 blue
 На шмуцтитуле лес растёт от края до края листа и тает к краям картинки, кроны обходят угол с названием. Заставка — полоса леса с прямыми боками, концовка — три дуба на лугу; буквица остаётся плиткой с лозой. Живой сад умеет и лес: тот же движок на JS (дубы перенесены с Lua, `js/src/oak.js` и `forest.js`) выращивает лес под экран читалки на шмуцтитуле, полосу леса в заставке и дубы на лугу в концовке главы. Режим с ним — `"gardens_live": true` рядом с `"theme": "forest"`. Примеры — режимы «лес» и «живой лес» у «Войны в Раю», книги в таблице ниже.
 
 ![Живой лес в ePub: начало главы, шмуцтитул, конец главы](../examples/war-in-heaven/снимки/живой_лес.png)
+
+## Подводный лес
+
+С `theme=kelp` поля уходят под воду. По дну лежат камни, на большинстве — куст гигантской ламинарии: ризоид из тонких корней держится за камень, стебли медленной волной поднимаются к поверхности, у каждой пластины свой поплавок. Течение одно на всю страницу, по нему бежит волна, и соседи качаются вместе; в водовороте пластины разворачиваются против течения. Стебель, упёршийся в текст, обходит его или ложится под ним, как у поверхности стебли ложатся в полог. Между камнями растёт подлесок, вдали стоят бледные кусты, сверху падают лучи. Дальше живность: стайка рыбок, гарибальди медным цветом, морской окунь, медузы, креветка, на камнях и песке звёзды, ежи, актинии, краб, трубач, яйцо ската, а у поверхности спят на спине выдры. `novisitors` и плотность ниже 0.5 убирают выдр. Лес нарисовала Ilse Funkhouser (ветка `studio-editor` форка funkhouserw/florilegium, MIT); здесь он стал темой: поля, лес под текстом на последней странице, анимация, а для книг ещё и порт на JS.
+
+![Подводный лес: страница и последняя страница](../gallery/kelp.png)
+
+```latex
+\usepackage[grown,theme=kelp]{florilegium}   % или \florilegiumtheme{kelp} с нужной страницы
+```
+
+```bash
+lua5.4 florilegium-svg.lua --seed 3 --theme kelp > kelp.svg
+lua5.4 florilegium-svg.lua --seed 3 --theme kelp --textend 120mm --novisitors > kelp-last.svg
+```
+
+Двухстраничное демо: [`kelp.tex`](../kelp.tex) (`make kelp.pdf`).
+
+В книге подводный лес растёт так же, как дубовый: `"garden_generator": {"theme": "kelp"}`. На шмуцтитуле он идёт от края до края, заставка главы — полоса от дна до поверхности (с выдрами), концовка — полоска дна с подлеском. С `"gardens_live": true` всё это выращивает под экран движок на JS (`js/src/kelp.js`, тот же рисунок, что у Lua). Примеры — режимы «подводный лес» и «живой подводный лес» у «Войны в Раю».
+
+![Подводный лес в ePub: титул в рамке, начало главы, шмуцтитул, конец главы](../examples/war-in-heaven/снимки/подводный_лес.png)
+
+![Живой подводный лес: начало главы, шмуцтитул, конец главы](../examples/war-in-heaven/снимки/живой_подводный_лес.png)
+
+## Титул в рамке
+
+Четыре темы для титульной страницы, по мотивам титулов [wn-mitch/tikz-flora](https://github.com/wn-mitch/tikz-flora): сад растёт как на полях, но в своей рамке, а потом рамка изгибается вокруг блока с названием. `wreath` — венок по овалу, `flank` — два сада по бокам и медальон внизу, `bouquet` — букет, перевязанный лентами (по ленте на строку названия) и бантом, `scrollwork` — овал в медном картуше с завитками, раковиной и медальоном. Блок с названием — это блок текста страницы.
+
+![Четыре титула: wreath, flank, bouquet, scrollwork](../gallery/titles.png)
+
+```latex
+\usepackage[a5paper,left=34mm,right=34mm,top=78mm,bottom=86mm]{geometry}
+\usepackage[grown,theme=wreath]{florilegium}   % или flank, bouquet, scrollwork
+```
+
+```bash
+lua5.4 florilegium-svg.lua --seed 5 --theme bouquet --paper a5 --left 34mm --right 34mm --top 78mm --bottom 86mm --nohead > bouquet.svg
+```
+
+Демо на четыре страницы: [`titles.tex`](../titles.tex) (`make titles.pdf`). В книге титул в рамке включает ключ `title_garden` в `book.json` (`{"layout": "scrollwork", "seed": 3, "image": "gardens/title.png"}`): `make_gardens.py` растит рамку, а сборка ставит её отдельной страницей перед обычным титулом, с названием и автором живым текстом поверх (у `bouquet` — на лентах). Он есть и в книгах с цветами, и в книгах с лесом.
 
 ## Как собирается книга
 
@@ -211,5 +257,6 @@ LUA=lua5.4 node js/test/page_pixels.js
 ## Лицензии и благодарности
 
 - florilegium — © 2026 Kevin Raymond, MIT. Порт на JavaScript и скилл — © 2026 jfoboss, MIT.
-- Дубы и лес (`florilegium-theme-oak.lua`) — по коду Ilse Funkhouser из [funkhouserw/florilegium](https://github.com/funkhouserw/florilegium), MIT.
+- Дубы и лес (`florilegium-theme-oak.lua`) и подводный лес (`florilegium-theme-kelp.lua`) — по коду Ilse Funkhouser из [funkhouserw/florilegium](https://github.com/funkhouserw/florilegium), MIT.
+- Титулы в рамке (`florilegium-titles.lua`) — по мотивам [wn-mitch/tikz-flora](https://github.com/wn-mitch/tikz-flora), MIT; код свой.
 - Рассказ «Война в Раю» и его обложка — © Юрий, все права защищены; в репозитории как пример сборки.

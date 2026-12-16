@@ -279,7 +279,8 @@ function M.page(o)
   if backend then require("florilegium-ink").set_backend(backend) end
   if not ok then error(res, 0) end
   local g = res.g
-  if o.head == false then streams[#streams] = nil end   -- the head rule is the last literal
+  -- the head rule is the last literal (a title frame's page has none: florilegium.last_head)
+  if o.head == false and package.loaded["florilegium"].last_head ~= false then streams[#streams] = nil end
   -- the SVG: big points (ink's paths in tenths of them), y up as in PDF, so the paths are copied as they are
   local CM = 72 / 2.54
   local W, H = g.pw * CM, g.ph * CM
@@ -322,7 +323,8 @@ usage: texlua florilegium-svg.lua [options] > page.svg      (lua 5.3 or 5.4 work
   --twoside         a two-sided document: the garden in the wider outer margin
   --textend LEN     the last page: the text ends LEN below the top of the text block
   --season S        spring, summer (default), autumn, or 0..1
-  --theme NAME      flora (default), geometric, math (its text needs TeX, left out) or forest
+  --theme NAME      flora (default), geometric, math (its text needs TeX, left out), forest, kelp,
+                    or a title page round the text block: wreath, flank, bouquet, scrollwork
   --density X       0.05..1 (default 1)      --intensity X   0..1 (default 1)
   --ink RRGGBB      (default 2456C4)         --accent RRGGBB (default B4662F)
   --novisitors      no butterflies, bees, snails or birds

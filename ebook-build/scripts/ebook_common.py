@@ -150,18 +150,18 @@ def garden_gen(cfg: "Config") -> dict:
 
 
 def garden_seed_data(cfg: "Config", seed: int) -> str:
-    """«seed ink accent season [novisitors] [forest]» — данные живого сада для скрипта страницы."""
+    """«seed ink accent season [novisitors] [forest|kelp]» — данные живого сада для скрипта страницы."""
     gen = garden_gen(cfg)
     out = [str(int(seed)), str(gen["ink"]).lstrip("#"), str(gen["accent"]).lstrip("#"), str(gen["season"])]
     if gen.get("novisitors"):
         out.append("novisitors")
-    if gen["theme"] == "forest":
-        out.append("forest")
+    if gen["theme"] in ("forest", "kelp"):
+        out.append(gen["theme"])
     return " ".join(out)
 
 
 def garden_live_data(cfg: "Config", part: dict) -> str | None:
-    """Строка data-florilegium для живого сада части: «seed ink accent season [novisitors] [forest]».
+    """Строка data-florilegium для живого сада части: «seed ink accent season [novisitors] [forest|kelp]».
     None — у части нет seed или живой режим выключен."""
     g = part_garden(cfg, part)
     if not cfg.get("gardens_live") or not g or "seed" not in g:
@@ -265,6 +265,70 @@ def garden_svg(cfg: "Config", href: str, label: str, name: str, live: str | None
     return "\n".join(out)
 
 
+# Титул в рамке (title_garden): сад florilegium вокруг названия книги — венок, по бокам, букет
+# с лентами или картуш (рамки после tikz-flora). Лист 120×200 мм, как у шмуцтитула; блок
+# названия по центру шириной TITLE_BLOCK_W, по TITLE_LINE_H на строку: в нём ничего не растёт,
+# а у букета на каждую строку ложится лента. Координаты — мм листа (картинка без обрезки).
+TITLE_LAYOUTS = ("wreath", "flank", "bouquet", "scrollwork")
+TITLE_SHEET = (120, 200)
+TITLE_BLOCK_W = 68
+TITLE_LINE_H = 14
+TITLE_CENTER_Y = 94
+
+
+def title_lines(cfg: "Config") -> list[tuple[str, str]]:
+    """Строки титула в рамке: (класс, текст) — название, подзаголовок, автор."""
+    out = [("t", cfg["title"])]
+    if cfg.get("subtitle"):
+        out.append(("s", cfg["subtitle"]))
+    out.append(("a", cfg["author"]))
+    return out
+
+
+def title_geometry(n: int) -> dict:
+    """Поля листа под блок названия из n строк (для make_gardens.py) и центры строк (мм от верха)."""
+    w, h = TITLE_SHEET
+    bh = TITLE_LINE_H * n
+    top = TITLE_CENTER_Y - bh / 2
+    side = (w - TITLE_BLOCK_W) / 2
+    return {"left": side, "right": side, "top": top, "bottom": h - top - bh,
+            "lines": [top + (i + 0.5) * bh / n for i in range(n)]}
+
+
+def title_garden(cfg: "Config") -> dict | None:
+    """Рамка титула — только в режиме с садом: {"layout", "seed", "image"}."""
+    tg = cfg.get("title_garden")
+    return tg if cfg.get("gardens") and isinstance(tg, dict) and tg.get("image") else None
+
+
+def title_svg(cfg: "Config", href: str, layout: str) -> str:
+    """Титул в рамке: картинка сада и строки названия поверх неё, в одной SVG-обёртке
+    (как шмуцтитул: вписывание без обрезки, текст живой). У букета строки лежат на лентах
+    светлой меди — там текст тёмный, иначе цвета текста читалки."""
+    w, h = TITLE_SHEET
+    lines = title_lines(cfg)
+    geo = title_geometry(len(lines))
+    e = lambda s: html.escape(s, quote=True)
+    on_ribbon = layout == "bouquet"
+    fill = 'fill="#3B2A1C"' if on_ribbon else 'fill="currentColor"'
+    size = {"t": 4.6 if on_ribbon else 7.2, "s": 3.6 if on_ribbon else 4.2, "a": 3.6 if on_ribbon else 4.4}
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1"'
+           f' width="100%" height="100%" viewBox="0 0 {w} {h}" preserveAspectRatio="xMidYMid meet"'
+           f' role="img" aria-label="{e(". ".join(t for _, t in lines))}">',
+           f'<image width="{w}" height="{h}" xlink:href="{e(href)}"/>',
+           '<g font-family="serif" text-anchor="middle">']
+    for (kind, text), y in zip(lines, geo["lines"]):
+        sz = size[kind]
+        # длинное название ужимается по ширине блока (у букета — по ленте)
+        room = TITLE_BLOCK_W - (14 if on_ribbon else 4)
+        fit = f' textLength="{room}" lengthAdjust="spacingAndGlyphs"' if len(text) * sz * 0.55 > room else ""
+        style = ' font-style="italic"' if kind == "s" else ""
+        spacing = ' letter-spacing="0.6"' if kind == "a" else ""
+        out.append(f'<text x="{w / 2}" y="{y + sz * 0.35:.2f}" font-size="{sz}"{style}{spacing}{fit} {fill}>{e(text)}</text>')
+    out.append("</g></svg>")
+    return "\n".join(out)
+
+
 class Config(dict):
     """book.json + вычисленные поля. base — папка конфига."""
 
@@ -309,6 +373,9 @@ def apply_gardens_dir(raw: dict) -> dict:
             part["garden"] = f"{gd}/{Path(g).name}"
         elif isinstance(g, dict) and g.get("image"):
             g["image"] = f"{gd}/{Path(g['image']).name}"
+    tg = raw.get("title_garden")
+    if isinstance(tg, dict) and tg.get("image"):
+        tg["image"] = f"{gd}/{Path(tg['image']).name}"
     cg = raw.get("chapter_gardens")
     if cg is True:
         raw["chapter_gardens"] = {"dir": f"{gd}/chapters"}
@@ -418,10 +485,20 @@ def load_config(path: str | Path, mode: str | None = None, gardens: bool | None 
             part["garden"] = {"image": part["garden"]}
     cg = cfg.get("chapter_gardens")
     cfg["chapter_gardens"] = {**CHAPTER_GARDEN_DEFAULTS, **(cg if isinstance(cg, dict) else {})} if cg else None
+    tg = cfg.get("title_garden")
+    if tg is not None:
+        if not isinstance(tg, dict) or tg.get("layout", "wreath") not in TITLE_LAYOUTS or "image" not in tg:
+            raise SystemExit("book.json: title_garden — {\"layout\": одна из " + ", ".join(TITLE_LAYOUTS)
+                             + ", \"seed\": число, \"image\": \"gardens/title.png\"}")
+        tg.setdefault("layout", "wreath")
     if cfg["gardens"]:
         with_g = [p for p in cfg["parts"] if p.get("garden")]
-        if not with_g and not cfg["chapter_gardens"]:
+        if not with_g and not cfg["chapter_gardens"] and not title_garden(cfg):
             raise SystemExit("book.json: включён режим с садом, но ни у одной части нет поля garden и нет chapter_gardens")
+        if title_garden(cfg):
+            tp = cfg.path(tg["image"])
+            if not tp or not tp.exists():
+                raise SystemExit(f"book.json: рамка титула не найдена: {tg['image']}. Сгенерируйте её: make_gardens.py --config …")
         for part in with_g:
             g = part["garden"]
             gp = cfg.path(g.get("image"))
@@ -441,8 +518,8 @@ def load_config(path: str | Path, mode: str | None = None, gardens: bool | None 
                 raise SystemExit(f"book.json: нет картинок садов для глав ({len(missing)}), например {missing[0]}. "
                                  "Сгенерируйте их: make_gardens.py --config …")
         if cfg["gardens_live"]:
-            if garden_gen(cfg)["theme"] not in ("flora", "", "forest"):
-                raise SystemExit("book.json: живой сад умеет темы flora и forest (garden_generator.theme); "
+            if garden_gen(cfg)["theme"] not in ("flora", "", "forest", "kelp"):
+                raise SystemExit("book.json: живой сад умеет темы flora, forest и kelp (garden_generator.theme); "
                                  "остальные — в обычном режиме с садом, картинками")
             if not GARDEN_LIVE_JS.exists():
                 raise SystemExit(f"живой сад: нет движка {GARDEN_LIVE_JS.name} рядом со скриптами скилла")

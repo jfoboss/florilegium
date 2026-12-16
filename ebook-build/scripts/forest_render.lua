@@ -1,11 +1,13 @@
 -- forest_render.lua -- the chapter ornaments of a forest book (garden_generator.theme = "forest"),
--- drawn by florilegium's oaks (florilegium-theme-oak.lua), without TeX. make_gardens.py calls it.
---   lua5.4 forest_render.lua ROOT KIND SEED INK ACCENT SEASON VISITORS OUT.svg
+-- drawn by florilegium's oaks (florilegium-theme-oak.lua), or of a kelp book (theme "kelp", the kelp
+-- forest of florilegium-theme-kelp.lua), without TeX. make_gardens.py calls it.
+--   lua5.4 forest_render.lua ROOT KIND SEED INK ACCENT SEASON VISITORS OUT.svg [THEME]
 -- ROOT: the folder with florilegium-svg.lua; KIND: head (a forest strip, 128 x 80 mm) or tail
 -- (a few oaks on a meadow, 70 x 26 mm); INK, ACCENT: RRGGBB; SEASON: spring, summer, autumn or
--- 0..1 (below 0.3 spring, from 0.7 autumn, as the forest theme reads the age); VISITORS: 1 or 0.
+-- 0..1 (below 0.3 spring, from 0.7 autumn, as the forest theme reads the age; kelp has none);
+-- VISITORS: 1 or 0 (kelp: the otters); THEME: forest (default) or kelp.
 -- The SVG has no background, its size in mm and its viewBox from 0 0, as pad_svg() expects.
-local root, kind, seed, inkhex, acchex, season, visitors, out = table.unpack(arg)
+local root, kind, seed, inkhex, acchex, season, visitors, out, theme = table.unpack(arg)
 package.path = root .. "/?.lua;" .. package.path
 local streams = {}
 tex = { sprint = function() end } luatexbase = { registernumber = function() return 0 end }
@@ -26,11 +28,22 @@ local SIZES = {
 }
 local s = assert(SIZES[kind], "forest_render: KIND is head or tail")
 ink.set_transform(ink.page_transform())
+if theme == "kelp" then
+  -- the kelp forest: a strip of sea floor to surface for the head, a stretch of floor with its
+  -- understory for the tail (the stipes there lie over at once), each planned k times larger
+  local K = require("florilegium-theme-kelp")
+  local k = kind == "head" and 2 or 2.6
+  ink.layer(0) ink.poly({ { 0, -1 }, { s.w, -1 }, { s.w, s.h + 1 }, { 0, s.h + 1 } }, true) ink.clip()
+  ink.scale(1 / k)
+  K.forest(ink.rng(tonumber(seed) * 7919 + 29), { w = s.w * k, h = s.h * k, otters = (visitors == "1" and kind == "head") and 1 or 0 })
+  ink.layer(99) ink.unclip()
+else
 ink.scale(1 / s.k)
 oak.forest(ink.rng(tonumber(seed) * 7919 + 17), {
   w = s.w * s.k, h = s.h * s.k, rows = s.rows, trees = s.trees, season = season, ink = "blue",
   extras = visitors == "1", haze = 0.6, clip = s.clip and { 0, s.w * s.k } or nil,
 })
+end
 ink.flush()
 local CM = 72 / 2.54
 local W, H = s.w * CM, s.h * CM

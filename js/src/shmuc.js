@@ -30,14 +30,15 @@
   var BLEED = "40bp";
 
   function grow(el, s, i) {
-    var d = el.getAttribute("data-florilegium").split(" ");   // seed ink accent [season] [novisitors] [forest]
+    var d = el.getAttribute("data-florilegium").split(" ");   // seed ink accent [season] [novisitors] [forest|kelp]
     var o = { seed: +d[0], ink: d[1], accent: d[2], paper: s.W + "x" + H,
       left: s.left + "mm", right: s.right + "mm", top: TOP + "mm", bottom: BOTTOM + "mm",
       headsep: "0mm", headheight: "0pt", textend: TEXTEND + "mm", bleed: BLEED, id: "flo" + d[0] + "p" + i + "w" + s.W + "-" };   // ids unique on the page: they scope the paint classes
     if (d[3] && d[3] !== "summer") o.season = d[3];
-    for (var k = 4; k < d.length; k++) {                   // then words: novisitors, forest
+    for (var k = 4; k < d.length; k++) {                   // then words: novisitors, forest, kelp
       if (d[k] === "novisitors") o.visitors = false;
       else if (d[k] === "forest") o.theme = "forest";
+      else if (d[k] === "kelp") o.theme = "kelp";
     }
     var svg = F.page(o).svg;
     var inner = svg.slice(svg.indexOf("<style"), svg.lastIndexOf("</svg>"));   // the scoped paint classes and the root group
@@ -90,7 +91,7 @@
     return { w: w, h: h };
   }
 
-  // the forest grows past the sheet: as on the static picture (make_gardens.py's edge_fade), it
+  // the forest (and the kelp) grows past the sheet: as on the static picture (make_gardens.py's edge_fade), it
   // fades out toward the left, right and bottom over FADE mm, so no straight edge shows
   var FADE = 12;
   function fade(el, garden, i, W) {
@@ -137,7 +138,7 @@
       if (img) img.parentNode.removeChild(img);
       place(el, s);
       frame(el, s);
-      if (/\bforest\b/.test(el.getAttribute("data-florilegium"))) fade(el, g, i, s.W);
+      if (/\b(forest|kelp)\b/.test(el.getAttribute("data-florilegium"))) fade(el, g, i, s.W);
       el.setAttribute("data-florilegium-sheet", s.W + "x" + H);
       done[i] = s.W;
     }

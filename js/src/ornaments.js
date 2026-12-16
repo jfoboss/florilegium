@@ -11,6 +11,7 @@ const F = require("./flora.js");
 const page = require("./page.js");
 const oak = require("./oak.js");
 const forest = require("./forest.js");
+const kelp = require("./kelp.js");
 const fixed = ink.fixed;
 
 const { sin, cos, pow } = Math;
@@ -252,4 +253,25 @@ function foresttail(o) {
     o.id || ("flo" + o.seed + "ft" + W + "x" + H + "-"));
 }
 
-module.exports = { band, tailgarden, vignette, tile, sheet, unclip, forestband, foresttail };
+// ---------------------------------------------------------------- the kelp forest's ornaments
+// theme kelp (kelp.js): a strip from the sea floor to the surface for the headpiece (otters with
+// visitors), a stretch of floor with its understory at the chapter's end, as forest_render.lua
+// draws them for a kelp book: planned k times larger and scaled down, cut at the frame.
+function kelpsheet(o, w, h, k, otters, id) {
+  return sheet(w, h, id, () => {
+    ink.layer(0); ink.poly([[0, -1], [w, -1], [w, h + 1], [0, h + 1]], true); ink.clip();
+    ink.scale(1 / k);
+    kelp.forest(ink.rng(Math.floor(Number(o.seed)) * 7919 + 29), { w: w * k, h: h * k, otters: otters ? 1 : 0 });
+    ink.layer(99); ink.unclip();
+  }, o);
+}
+function kelpband(o) {
+  const W = o.width, H = o.height || 80;
+  return kelpsheet(o, W / 10, H / 10, 2, o.visitors !== false, o.id || ("flo" + o.seed + "kb" + W + "-"));
+}
+function kelptail(o) {
+  const W = o.width, H = o.height || 26;
+  return kelpsheet(o, W / 10, H / 10, 2.6, false, o.id || ("flo" + o.seed + "kt" + W + "x" + H + "-"));
+}
+
+module.exports = { band, tailgarden, vignette, tile, sheet, unclip, forestband, foresttail, kelpband, kelptail };

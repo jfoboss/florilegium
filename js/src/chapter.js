@@ -5,9 +5,10 @@
 // goes under the last paragraph if it fits on the page; otherwise the vignette stays.
 //
 // Markup (written by the book builder):
-//   <div class="ch-head"><svg data-florilegium-band="seed ink accent season [novisitors] [forest]" ...><image .../></svg></div>
-//   <div class="ch-tail"><svg data-florilegium-tail="seed ink accent season [novisitors] [forest]" ...><image .../></svg></div>
-// "forest" (theme forest): a strip of oaks for the headpiece, a few oaks on a meadow at the end.
+//   <div class="ch-head"><svg data-florilegium-band="seed ink accent season [novisitors] [forest|kelp]" ...><image .../></svg></div>
+//   <div class="ch-tail"><svg data-florilegium-tail="seed ink accent season [novisitors] [forest|kelp]" ...><image .../></svg></div>
+// "forest" (theme forest): a strip of oaks for the headpiece, a few oaks on a meadow at the end;
+// "kelp" (theme kelp): a strip of kelp forest, floor to surface, and a stretch of sea floor at the end.
 // The images inside are the fallback: without the script, or on an error, they stay.
 //
 // One scale for the whole book: the headpiece is an 80 mm high band that takes about a
@@ -21,15 +22,16 @@
   var PT_MM = 25.4 / 72;
   var BAND_H = 80, BAND_SHARE = 0.3;     // mm; share of the page height
   var TAIL_H = 60;                       // mm: the quiet chapter-end band; if it doesn't fit, the vignette
-  var FOREST_TAIL_H = 26;                // mm: the forest's: a few oaks on a meadow
+  var FOREST_TAIL_H = 26;                // mm: the forest's (a few oaks on a meadow) and the kelp's
 
   function data(el, attr) {
     var d = el.getAttribute(attr).split(" ");
     var o = { seed: +d[0], ink: d[1], accent: d[2] };
     if (d[3] && d[3] !== "summer") o.season = d[3];
-    for (var k = 4; k < d.length; k++) {                   // then words: novisitors, forest
+    for (var k = 4; k < d.length; k++) {                   // then words: novisitors, forest, kelp
       if (d[k] === "novisitors") o.visitors = false;
       else if (d[k] === "forest") o.forest = true;
+      else if (d[k] === "kelp") o.kelp = true;
     }
     return o;
   }
@@ -96,7 +98,7 @@
     var W = Math.round(BAND_H * a);
     if (heads[i] === W) return;
     var o = Object.assign(data(el, "data-florilegium-band"), { width: W, height: BAND_H, id: "flo-h" + i + "w" + W + "-" });
-    var g = parse(o.forest ? F.forestband(o) : F.band(o), "flo-band");
+    var g = parse(o.kelp && F.kelpband ? F.kelpband(o) : o.forest ? F.forestband(o) : F.band(o), "flo-band");
     swap(el, g, "flo-band");
     var vb = bboxView(el, W, BAND_H, 1);
     el.setAttribute("viewBox", vb.map(function (v) { return v.toFixed(2); }).join(" "));
@@ -124,18 +126,18 @@
     var r = box.getBoundingClientRect();
     var rest = vh - top - r.top - 6;
     var k = BAND_H / (BAND_SHARE * ph);              // mm per pixel, as for the headpiece
-    if (rest * k < (el.getAttribute("data-florilegium-tail").indexOf("forest") > 0 ? FOREST_TAIL_H : TAIL_H) + 4) return;
+    if (rest * k < (/ (forest|kelp)\b/.test(el.getAttribute("data-florilegium-tail")) ? FOREST_TAIL_H : TAIL_H) + 4) return;
     // column width: from the tailpiece block stretched to the full column (in paginated
     // mode the body's rectangle spans all the columns at once)
     box.classList.add("ch-tail-garden");
     var colW = box.getBoundingClientRect().width;
     rest = vh - top - box.getBoundingClientRect().top - 6;
     var o = data(el, "data-florilegium-tail");
-    var W = Math.round(colW * k), H = o.forest ? FOREST_TAIL_H : TAIL_H;
+    var W = Math.round(colW * k), H = o.forest || o.kelp ? FOREST_TAIL_H : TAIL_H;
     if (rest * k < H + 4 || W < 40) { box.classList.remove("ch-tail-garden"); return; }
     var vbOld = el.getAttribute("viewBox");
     Object.assign(o, { width: W, height: H, id: "flo-t" + i + "s" + W + "x" + H + "-" });
-    var g = parse(o.forest ? F.foresttail(o) : F.tailgarden(o), "flo-tail");
+    var g = parse(o.kelp && F.kelptail ? F.kelptail(o) : o.forest ? F.foresttail(o) : F.tailgarden(o), "flo-tail");
     swap(el, g, "flo-tail");
     // fit to the drawing: the lifted mask lets leaves run past the sheet's edge
     var vb = bboxView(el, W, H, 1);

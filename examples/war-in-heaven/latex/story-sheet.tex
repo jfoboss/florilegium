@@ -1,0 +1,16 @@
+%% story-sheet.tex -- pages side by side on a gray ground, each with an optional caption: the pictures
+%% in README are made of these. \def\sheetpages{forest/1/caption,forest/4/} (PDFs in build/story) before \input.
+\documentclass[border=8pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{CMU Serif}
+\usepackage{graphicx,xcolor,pgffor}
+\pagecolor[HTML]{EAEAEE}
+\providecommand\sheetwidth{60mm}
+\begin{document}
+\foreach \file/\page/\caption [count=\i] in \sheetpages {%
+  \ifnum\i>1 \hspace{8pt}\fi
+  \begin{tabular}[t]{@{}c@{}}
+    \setlength\fboxsep{0pt}\colorbox{white}{\makebox[\sheetwidth]{\includegraphics[width=\sheetwidth,page=\page]{build/story/\file.pdf}}}%
+    \ifx\caption\empty\else\\[2pt]{\color[HTML]{444444}\itshape\caption}\fi
+  \end{tabular}}%
+\end{document}

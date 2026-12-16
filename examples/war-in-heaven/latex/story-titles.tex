@@ -1,0 +1,26 @@
+%% story-titles.tex -- the four title frames (wreath, flank, bouquet, scrollwork) round the title of
+%% «Война в Раю», each with a line from the story. A5, as titles.tex in the repository's root;
+%% seed 5, so page 3 is: lua5.4 florilegium-svg.lua --seed 5 --page 3 --theme bouquet --paper a5 ...
+\def\florilegiumseed{5}
+\documentclass[11pt]{article}
+\usepackage{fontspec}
+\setmainfont{CMU Serif}
+\usepackage[russian]{babel}
+\usepackage[a5paper,left=34mm,right=34mm,top=78mm,bottom=86mm]{geometry}
+\usepackage[grown,theme=wreath]{florilegium}
+\pagestyle{empty}\parindent=0pt\parskip=0pt
+
+% three lines, each centered in a third of the text block (the bouquet's ribbons run across them)
+\newcommand\band[1]{\parbox[c][.333\textheight][c]{\textwidth}{\centering #1}\par}
+\newcommand\frametitle[1]{\noindent\band{\LARGE Война в Раю}%
+  \band{\small\addfontfeatures{LetterSpace=15}ЮРИЙ}\band{\footnotesize\itshape #1}}
+
+\begin{document}
+\frametitle{Город был слишком красив для войны.}
+\newpage\florilegiumtheme{flank}
+\frametitle{«Мне приснилось, что я бабочка…»}
+\newpage\florilegiumtheme{bouquet}
+\frametitle{Чердак, парк, память}
+\newpage\florilegiumtheme{scrollwork}
+\frametitle{Гравитация здесь была не~законом, а~старой привычкой}
+\end{document}

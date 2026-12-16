@@ -1,0 +1,20 @@
+%% story-page.tex -- pages of «Война в Раю» with a garden in the margin, for the pictures in README.
+%% The Makefile in the repository's root sets what each picture needs before \input:
+%%   \def\florilegiumseed{4}            the seed (as florilegium-svg.lua's --seed)
+%%   \def\storyoptions{grown,theme=forest,density=0.5}
+%%   \def\storysetup{\florilegiumage{0}\definecolor{ink}{HTML}{5B2A1F}}   at the start
+%%   \def\storybody{\storychapter{01_glava01.md}}                         the text
+%% e.g. from the root:
+%%   TEXINPUTS=examples/war-in-heaven/latex: LUAINPUTS=examples/war-in-heaven/latex: lualatex \
+%%     "\def\florilegiumseed{4}\def\storybody{\storychapter{03_glava03.md}}\input{story-page}"
+\documentclass[11pt,a4paper]{article}
+\providecommand\storyoptions{grown,theme=forest}
+\providecommand\storysetup{}
+\providecommand\storybody{\storychapter{01_glava01.md}}
+\input{story}
+\begin{document}
+\storysetup
+\storybody
+\par\typeout{florilegium textend: \the\dimexpr\pagetotal+\pagedepth\relax\space on page \thepage}%
+\florilegiumtextend
+\end{document}

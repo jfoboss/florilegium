@@ -1,0 +1,42 @@
+%% kelp.tex -- the kelp theme: a kelp forest in the margin, and under the text on the last page.
+%% LuaLaTeX, one pass:
+%%   lualatex kelp.tex
+%% The forest is drawn by florilegium-theme-kelp.lua (Ilse Funkhouser's kelp forest, ported from
+%% funkhouserw/florilegium).
+\documentclass[11pt,a4paper]{article}
+\renewcommand\rmdefault{cmr}\renewcommand\sfdefault{cmss}\renewcommand\ttdefault{cmtt}
+\usepackage[T1]{fontenc}
+\usepackage[a4paper,left=68mm,right=22mm,top=32mm,bottom=30mm,headsep=8mm]{geometry}
+\usepackage{fancyhdr}
+\usepackage[grown,theme=kelp]{florilegium}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[R]{\small\textsc{A kelp forest in the margin}}
+\fancyfoot[R]{\small\thepage}
+\renewcommand\headrulewidth{0pt}
+
+\begin{document}
+\section*{A kelp forest in the margin}
+
+With \texttt{theme=kelp} the margin is under water. Rocks lie along the sea floor, and most of them
+carry a bunch of giant kelp: a holdfast of fine roots gripping the stone, stipes rising toward the
+surface in a slow wave, a blade at every node with a gas float at its foot. All of them lean the
+same way, with one current across the page, and a wave travels through it, so neighbors sway
+together; an eddy here and there turns a few blades against the stream.
+
+A stipe that meets the text steers round it if there is room beside it, or stops short beneath it
+and lies over there, as the ones that reach the surface lie over into the canopy. Between the
+rocks grows the understory: sea palms, red weed, eelgrass, feather boas, sugar kelp. Far bunches
+stand pale behind everything, and light comes down in faint shafts.
+
+Then what lives there: a school of se\~noritas, a garibaldi in the copper accent, a rockfish and a
+kelp bass, jellyfish, a shrimp; on the rocks and the sand sea stars, urchins, anemones, a crab, a
+whelk, a skate's egg case caught in a holdfast; otters asleep on their backs at the surface. The
+option \texttt{novisitors} leaves the otters out, and so does a density below one half.
+
+\newpage
+\section*{The last page}
+
+Here the text ends early, and a second, lower forest grows under it.
+\florilegiumtextend
+\end{document}

@@ -18,7 +18,9 @@ pages='--seed 7
 --seed 5 --density 0.05 --intensity 0.5 --nohead
 --seed 9 --theme math --textend 90mm
 --seed 4 --paper 120x200 --left 36mm --right 12mm --top 36mm --bottom 12mm --textend 50mm --nohead --bleed 14mm
---authored'
+--authored
+--seed 3 --theme kelp --textend 120mm
+--seed 5 --theme wreath --left 30mm --right 30mm --top 80mm --bottom 90mm --nohead'
 
 status=0
 for lua in "$@"; do

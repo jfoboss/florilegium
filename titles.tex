@@ -1,0 +1,26 @@
+%% titles.tex -- the title frames: a garden grown round a title page's text block, in four styles
+%% (wreath, flank, bouquet, scrollwork), one page each. LuaLaTeX, one pass:
+%%   lualatex titles.tex
+%% The frames are drawn by florilegium-titles.lua, after the title pages of wn-mitch/tikz-flora:
+%% the margin garden is grown in a frame of its own and bent round the text.
+\documentclass[11pt]{article}
+\renewcommand\rmdefault{cmr}\renewcommand\sfdefault{cmss}\renewcommand\ttdefault{cmtt}
+\usepackage[T1]{fontenc}
+\usepackage[a5paper,left=34mm,right=34mm,top=78mm,bottom=86mm]{geometry}
+\usepackage[grown,theme=wreath]{florilegium}
+\pagestyle{empty}\parindent=0pt\parskip=0pt
+
+% three lines, each centered in a third of the text block: the bouquet's ribbons (one per 1.4 cm
+% of the block, here three) run across those thirds, so each line sits on its ribbon
+\newcommand\band[1]{\parbox[c][.333\textheight][c]{\textwidth}{\centering #1}\par}
+\newcommand\frametitle[3]{\noindent\band{\LARGE #1}\band{\small\scshape #2}\band{\footnotesize\itshape #3}}
+
+\begin{document}
+\frametitle{A Florilegium}{wreath}{a garland round an oval}
+\newpage\florilegiumtheme{flank}
+\frametitle{A Florilegium}{flank}{two gardens, one on each side}
+\newpage\florilegiumtheme{bouquet}
+\frametitle{A Florilegium}{bouquet}{a bouquet tied with ribbons}
+\newpage\florilegiumtheme{scrollwork}
+\frametitle{A Florilegium}{scrollwork}{an oval in copper scrollwork}
+\end{document}

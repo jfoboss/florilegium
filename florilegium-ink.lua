@@ -684,5 +684,117 @@ function M.blob(rng, x, y, rx, ry, rough, n)
   return out
 end
 
+-- ---------------------------------------------------------------- warp
+-- set_warp(fn): every point from here on goes through fn(X, Y) -> X', Y' (page bp to page bp) after
+-- the transform, so a drawing laid out on a straight page can be bent along a curve
+-- (florilegium-titles.lua lays a margin's garden along an oval). Lines are cut into pieces about
+-- 4 bp long and Béziers into pieces about 12 bp long before they are bent, a smooth path is drawn
+-- through its bent points; widths stay as they are (they are absolute anyway). set_warp(nil) puts
+-- the backend's own functions back: with no warp nothing in this file runs differently.
+local WARPED = { "moveto", "lineto", "curveto", "close", "poly", "smooth", "circle", "taper", "flood" }
+local unwarped
+local warp
+local wx, wy, wsx, wsy = 0, 0, 0, 0       -- the current point and the subpath's start, local
+local ID = { 1, 0, 0, 1, 0, 0 }
+local function wpt(x, y) return warp(T[1] * x + T[3] * y + T[5], T[2] * x + T[4] * y + T[6]) end
+local function blen(x0, y0, x1, y1)        -- a local distance on the page, bp
+  local dx, dy = x1 - x0, y1 - y0
+  return sqrt((T[1] * dx + T[3] * dy) ^ 2 + (T[2] * dx + T[4] * dy) ^ 2)
+end
+local function raw(name, ...)
+  local t = T
+  T = ID
+  unwarped[name](...)
+  T = t
+end
+local W = {}
+function W.moveto(x, y) wx, wy, wsx, wsy = x, y, x, y raw("moveto", wpt(x, y)) end
+function W.lineto(x, y)
+  local n = math.max(1, math.ceil(blen(wx, wy, x, y) / 4))
+  for i = 1, n do
+    local t = i / n
+    raw("lineto", wpt(wx + (x - wx) * t, wy + (y - wy) * t))
+  end
+  wx, wy = x, y
+end
+function W.curveto(x1, y1, x2, y2, x3, y3)
+  local x0, y0 = wx, wy
+  local n = math.max(1, math.ceil((blen(x0, y0, x1, y1) + blen(x1, y1, x2, y2) + blen(x2, y2, x3, y3)) / 12))
+  local function at(t)                     -- the curve and its derivative at t
+    local u = 1 - t
+    local a, b, c, d = u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t
+    local da, db, dc, dd = -3 * u * u, 3 * u * u - 6 * u * t, 6 * u * t - 3 * t * t, 3 * t * t
+    return a * x0 + b * x1 + c * x2 + d * x3, a * y0 + b * y1 + c * y2 + d * y3,
+      da * x0 + db * x1 + dc * x2 + dd * x3, da * y0 + db * y1 + dc * y2 + dd * y3
+  end
+  local px_, py_, dx0, dy0 = at(0)
+  for i = 1, n do
+    local qx, qy, dx1, dy1 = at(i / n)
+    local h = 1 / (3 * n)                   -- a piece of a Bézier is a Bézier: its handles from the derivative
+    local ax, ay = wpt(px_ + dx0 * h, py_ + dy0 * h)
+    local bx, by = wpt(qx - dx1 * h, qy - dy1 * h)
+    local cx, cy = wpt(qx, qy)
+    raw("curveto", ax, ay, bx, by, cx, cy)
+    px_, py_, dx0, dy0 = qx, qy, dx1, dy1
+  end
+  wx, wy = x3, y3
+end
+function W.close() W.lineto(wsx, wsy) raw("close") wx, wy = wsx, wsy end
+function W.poly(pts, closed)
+  W.moveto(pts[1][1], pts[1][2])
+  for i = 2, #pts do W.lineto(pts[i][1], pts[i][2]) end
+  if closed then W.close() end
+end
+function W.smooth(pts, closed, tension)
+  if #pts < 3 then return W.poly(pts, closed) end
+  local out = {}
+  for i, p in ipairs(pts) do local X, Y = wpt(p[1], p[2]) out[i] = { X, Y } end
+  local t = T
+  T = ID
+  unwarped.smooth(out, closed, tension)
+  T = t
+  local l = pts[closed and 1 or #pts]
+  wx, wy, wsx, wsy = l[1], l[2], pts[1][1], pts[1][2]
+end
+function W.circle(x, y, r)
+  local k = 0.5523 * r
+  W.moveto(x + r, y)
+  W.curveto(x + r, y + k, x + k, y + r, x, y + r)
+  W.curveto(x - k, y + r, x - r, y + k, x - r, y)
+  W.curveto(x - r, y - k, x - k, y - r, x, y - r)
+  W.curveto(x + k, y - r, x + r, y - k, x + r, y)
+  raw("close")
+end
+function W.taper(x0, y0, x1, y1, x2, y2, x3, y3, w0, w1)
+  local function nrm(dx, dy) local L = sqrt(dx * dx + dy * dy) if L < 1e-9 then return 0, 0 end return -dy / L, dx / L end
+  local n0x, n0y = nrm(x1 - x0, y1 - y0)
+  local n1x, n1y = nrm(x2 - x0, y2 - y0)
+  local n2x, n2y = nrm(x3 - x1, y3 - y1)
+  local n3x, n3y = nrm(x3 - x2, y3 - y2)
+  local h0, h1, h2, h3 = w0 / 2, (2 * w0 + w1) / 6, (w0 + 2 * w1) / 6, w1 / 2
+  W.moveto(x0 + n0x * h0, y0 + n0y * h0)
+  W.curveto(x1 + n1x * h1, y1 + n1y * h1, x2 + n2x * h2, y2 + n2y * h2, x3 + n3x * h3, y3 + n3y * h3)
+  W.lineto(x3 - n3x * h3, y3 - n3y * h3)
+  W.curveto(x2 - n2x * h2, y2 - n2y * h2, x1 - n1x * h1, y1 - n1y * h1, x0 - n0x * h0, y0 - n0y * h0)
+  W.close()
+end
+function W.flood(c, x0, y0, x1, y1)
+  W.poly({ { x0, y0 }, { x1, y0 }, { x1, y1 }, { x0, y1 } }, true)
+  M.fill(c)
+end
+function M.set_warp(fn)
+  if fn and not warp then
+    unwarped = {}
+    for _, k in ipairs(WARPED) do unwarped[k] = M[k] M[k] = W[k] end
+  elseif not fn and warp then
+    for _, k in ipairs(WARPED) do M[k] = unwarped[k] end
+    unwarped = nil
+  end
+  local old = warp
+  warp = fn
+  return old
+end
+function M.get_warp() return warp end
+
 M.CM = CM
 return M

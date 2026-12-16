@@ -163,13 +163,19 @@ local function load_theme(name)
   error("florilegium: no theme '" .. name .. "' (" .. new .. ".lua): " .. tostring(t), 0)
 end
 
+local TITLES = { wreath = true, flank = true, bouquet = true, scrollwork = true }
+M.titles = TITLES                 -- florilegium.lua draws no head rule on a title page
 function M.theme(name)
   if name == nil or name == "" or name == "flora" then
     F, motifs, composition = flora, base, nil
   else
     local th = themes[name]
     if not th then
-      local t = load_theme(name)
+      local t
+      if TITLES[name] then              -- the title pages: one module, a layout each (florilegium-titles.lua)
+        local T = require("florilegium-titles")
+        t = { page = function(g, grow) return T.page(g, grow, name) end }
+      else t = load_theme(name) end
       local tf = setmetatable({}, { __index = flora })
       for k, fn in pairs(t.flora or {}) do tf[k] = fn end
       local rows = {}
@@ -391,7 +397,7 @@ function M.page(g)
   -- low on the dial the structure thins out too: two main stems below 0.6, one
   -- below 0.25; no footer below 0.2, no ghosts below 0.4, no snail or bird below 0.3
   local NSTEM = D >= 0.6 and 3 or D >= 0.25 and 2 or 1
-  local FOOTER = D >= 0.2
+  local FOOTER = D >= 0.2 and not g.nofoot  -- g.nofoot: florilegium-titles.lua's frames
   local rng = ink.rng(g.seed * 7919 + 13)
   local layout = rng.fork()                 -- decisions; primitives get their own forks
   ink.set_transform(ink.page_transform(g.mirror and g.pw))

@@ -12,7 +12,7 @@ local M = { ink = ink, flora = flora }
 -- a newer florilegium.sty and florilegium.lua beside the document); check_versions
 -- stops such a mix before anything is drawn. A release changes all of them together.
 M.version = "1.3"
-local PARTS = { "ink", "flora", "grow", "authored", "figures", "theme-geometric", "theme-math", "theme-oak", "theme-forest", "initial", "svg" }
+local PARTS = { "ink", "flora", "grow", "authored", "figures", "theme-geometric", "theme-math", "theme-oak", "theme-forest", "theme-kelp", "titles", "initial", "svg" }
 
 local function where(file, format, module)     -- " (path)" for the message, if it can be found
   local ok, path = pcall(function() return kpse.find_file(file, format) end)
@@ -364,7 +364,8 @@ function M.grown(seed, spill, spilly, box)
     M.last_captions, M.last_stats = r and r.captions, r and r.stats
     captions(g, r and r.captions)
   end
-  M.head(g)
+  M.last_head = not require("florilegium-grow").titles[g.theme or ""]   -- a title frame has no head rule
+  if M.last_head then M.head(g) end
   ink.set_pale(old)
 end
 
@@ -379,13 +380,14 @@ function M.authored(seed, box)
   M.last_captions, M.last_stats = r and r.captions, r and r.stats
   captions(g, r and r.captions)
   M.head(g)
+  M.last_head = true
   ink.set_pale(old)
 end
 
 -- load the rest of the package now, so that a mixed set stops in the preamble and not
 -- halfway through a page (florilegium-initial waits for the first initial; florilegium-svg
 -- runs only outside TeX, where it loads this file and so is checked here too)
-for _, part in ipairs({ "grow", "authored", "figures", "theme-geometric", "theme-math", "theme-oak", "theme-forest" }) do
+for _, part in ipairs({ "grow", "authored", "figures", "theme-geometric", "theme-math", "theme-oak", "theme-forest", "theme-kelp", "titles" }) do
   require("florilegium-" .. part)
 end
 M.check_versions()
